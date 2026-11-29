@@ -31,6 +31,16 @@ async function request(path, method = 'GET', payload) {
 
 export const JobPostings = {
   options: () => request(`${route}/form-options`),
+  search: (filters = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && String(value).trim() !== '') {
+        params.set(key, String(value).trim());
+      }
+    }
+    const query = params.toString();
+    return request(`${route}/search${query ? `?${query}` : ''}`);
+  },
   get: (id) => request(`${route}/${id}`),
   create: (data) => request(route, 'POST', data),
   update: (id, data) => request(`${route}/${id}`, 'PUT', data),
