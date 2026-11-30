@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 
 from app.db.connection import call_procedure, database_cursor
 from app.schemas.job_postings import JobPostingInput
@@ -59,6 +59,27 @@ def get_form_options():
             "today": today, "categories": categories, "companies": companies,
             "campaigns": cursor.fetchall(),
         }
+
+
+@router.get("/search")
+def search_job_postings(
+    keyword: Annotated[str | None, Query(max_length=255)] = None,
+    company_id: Annotated[int | None, Query(ge=1, le=4294967295)] = None,
+    category_id: Annotated[int | None, Query(ge=1, le=4294967295)] = None,
+    job_status: Annotated[str | None, Query(pattern="^(open|closed)$")] = None,
+    sort_by: Annotated[
+        str | None,
+        Query(pattern="^(title|posted_date|application_deadline|min_salary|max_salary)$"),
+    ] = None,
+):
+    """Return the filtered Job Posting list using the M2 stored procedure."""
+    keyword = keyword.strip() if keyword and keyword.strip() else None
+    with database_cursor() as cursor:
+        return call_procedure(
+            cursor,
+            "CALL sp_search_job_postings(%s, %s, %s, %s, %s)",
+            (keyword, company_id, category_id, job_status, sort_by),
+        )
 
 
 @router.get("/{job_id}")
