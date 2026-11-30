@@ -1,18 +1,18 @@
 -- =============================================================================
--- M4 — Kiểm thử / demo SC15b: không cho Employer có hai Interview scheduled
--- Điều kiện:
---   1. Đã tạo database recruitment_db.
---   2. Đã chạy database/schema/01_schema.sql.
---   3. Đã chạy database/seeds/01_seed.sql.
---   4. Đã chạy database/triggers/m4_business_constraint.sql.
+-- M4 — SC15b test/demo: prevent an Employer from having overlapping scheduled Interviews
+-- Prerequisites:
+--   1. The recruitment_db database has been created.
+--   2. database/schema/01_schema.sql has been executed.
+--   3. database/seeds/01_seed.sql has been executed.
+--   4. database/triggers/m4_business_constraint.sql has been executed.
 --
--- Cách chạy:
---   PHẦN 0: kiểm tra dữ liệu và trigger.
---   PHẦN A: chạy toàn bộ block trong transaction; cuối block ROLLBACK.
---   PHẦN B: mỗi câu INSERT/UPDATE được đánh dấu EXPECT ERROR phải chạy RIÊNG.
---            Mỗi câu phải báo SQLSTATE 45000. Không bôi đen chạy cả PHẦN B.
+-- Execution instructions:
+--   SECTION 0: inspect the data and trigger.
+--   SECTION A: execute the entire block in a transaction; it ends with ROLLBACK.
+--   SECTION B: run each INSERT/UPDATE statement marked EXPECT ERROR separately.
+--            Each statement should return SQLSTATE 45000. Do not execute all of SECTION B at once.
 --
--- Dữ liệu Interview liên quan có trong seed:
+-- Relevant Interview records in the seed data:
 --   901: Employer 202, completed, 2026-11-12 09:00–10:00
 --   902: Employer 201, scheduled, 2026-11-20 14:00–15:30
 --   903: Employer 203, scheduled, 2026-11-19 10:00–11:00
@@ -20,13 +20,14 @@
 --   905: Employer 210, scheduled, 2026-11-23 09:30–10:15
 --   906: Employer 209, cancelled, 2026-11-25 09:00–09:45
 --
--- Application 802, 803, 805 tồn tại trong seed và được dùng làm FK hợp lệ.
+-- Applications 802, 803, and 805 exist in the seed data and are used as valid foreign-key references.
 -- =============================================================================
 
 USE recruitment_db;
 
--- =============================================================== PHẦN 0
--- Kiểm tra đúng database, bảng và trigger đã được tạo.
+-- =============================================================== SECTION 0
+-- Verify the current database, table, and created trigger.
+
 
 SELECT DATABASE() AS current_database;
 
@@ -38,14 +39,14 @@ SELECT interview_id, application_id, conducting_employer_id,
 FROM interview
 ORDER BY interview_id;
 
--- =============================================================== PHẦN A
--- Những trường hợp PHẢI ĐƯỢC CHẤP NHẬN.
--- Toàn bộ dữ liệu thử nghiệm được ROLLBACK ở cuối phần này.
+-- =============================================================== SECTION A
+-- Cases that MUST BE ACCEPTED.
+-- All test data in this section is rolled back at the end.
 
 START TRANSACTION;
 
--- A1. Cùng Employer 201, nhưng lịch mới bắt đầu đúng lúc lịch 902 kết thúc.
---     15:30–16:00 tiếp nối 14:00–15:30 => không overlap, phải INSERT thành công.
+-- A1. The same Employer (201), but the new interview starts exactly when Interview 902 ends.
+--     15:30–16:00 immediately follows 14:00–15:30; there is no overlap, so the INSERT should succeed.
 INSERT INTO interview
 (interview_id, application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -55,9 +56,9 @@ VALUES
  'online', 'https://meet.example.test/m4-a1',
  'scheduled', NULL, 'technical');
 
--- A2. Employer 202 được trùng giờ với Employer 201.
---     Interview 902 của Employer 201 đang diễn ra 14:00–15:30.
---     Employer 202 được phép có lịch 14:30–15:00.
+-- A2. Employer 202 is allowed to have an interview at the same time as Employer 201.
+--     Interview 902 for Employer 201 is scheduled from 14:00 to 15:30.
+--     Employer 202 is allowed to have an interview from 14:30 to 15:00.
 INSERT INTO interview
 (interview_id, application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -67,9 +68,9 @@ VALUES
  'online', 'https://meet.example.test/m4-a2',
  'scheduled', NULL, 'technical');
 
--- A3. Một Interview đã completed không chiếm lịch.
---     Employer 202 có Interview 901 completed lúc 09:00–10:00 ngày 12/11.
---     Lịch scheduled cùng khoảng thời gian phải được chấp nhận.
+-- A3. A completed Interview does not reserve a time slot.
+--     Employer 202 has Interview 901 marked completed from 09:00 to 10:00 on November 12.
+--     A scheduled interview in the same time slot should be accepted.
 INSERT INTO interview
 (interview_id, application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -79,8 +80,8 @@ VALUES
  'online', 'https://meet.example.test/m4-a3',
  'scheduled', NULL, 'technical');
 
--- A4. Một Interview đã cancelled không chiếm lịch.
---     Employer 209 có Interview 906 cancelled lúc 09:00–09:45 ngày 25/11.
+-- A4. A cancelled Interview does not reserve a time slot.
+--     Employer 209 has Interview 906 marked cancelled from 09:00 to 09:45 on November 25.
 INSERT INTO interview
 (interview_id, application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -90,40 +91,40 @@ VALUES
  'online', 'https://meet.example.test/m4-a4',
  'scheduled', NULL, 'technical');
 
--- A5. UPDATE không tạo xung đột: đổi thời gian của 9901 sang 16:00–16:30.
+-- A5. The UPDATE does not create a conflict: change Interview 9901 to 16:00–16:30.
 UPDATE interview
 SET start_time = '2026-11-20 16:00:00',
     end_time   = '2026-11-20 16:30:00'
 WHERE interview_id = 9901;
 
--- A6. UPDATE bản ghi nhưng chuyển trạng thái khỏi scheduled.
---     Việc chuyển thành cancelled không được trigger chặn.
+-- A6. Update a record and change its status from scheduled.
+--     Changing the status to cancelled must not be blocked by the trigger.
 UPDATE interview
 SET interview_status = 'cancelled'
 WHERE interview_id = 9902;
 
--- Xem kết quả các INSERT/UPDATE hợp lệ trước khi rollback.
+-- Review the successful INSERT/UPDATE results before rolling back.
 SELECT interview_id, conducting_employer_id,
        start_time, end_time, interview_status
 FROM interview
 WHERE interview_id BETWEEN 9901 AND 9904
 ORDER BY interview_id;
 
--- Xóa toàn bộ dữ liệu thử nghiệm A; dữ liệu seed được giữ nguyên.
+-- Remove all test data from Section A; the seed data remains unchanged.
 ROLLBACK;
 
--- =============================================================== PHẦN B
--- Những trường hợp PHẢI BỊ TỪ CHỐI với SQLSTATE 45000.
+-- =============================================================== SECTION B
+-- Cases that MUST BE REJECTED with SQLSTATE 45000.
 --
--- QUAN TRỌNG:
---   Chỉ chạy TỪNG câu INSERT/UPDATE một.
---   Mỗi câu bên dưới là một lệnh độc lập và dự kiến báo lỗi trigger.
---   Nếu muốn tiếp tục sau khi một câu báo lỗi, chọn câu kế tiếp để chạy.
+-- IMPORTANT:
+--   Execute only ONE INSERT/UPDATE statement at a time.
+--   Each statement below is independent and is expected to raise a trigger error.
+--   To continue after a statement raises an error, select and execute the next statement.
 -- ===============================================================
 
--- B1. INSERT overlap với Interview 902:
---     Employer 201 đã có lịch 14:00–15:30 ngày 20/11.
---     Lịch 14:30–15:00 bị overlap => EXPECT ERROR.
+-- B1. INSERT an interview that overlaps with Interview 902:
+--     Employer 201 already has an interview scheduled from 14:00 to 15:30 on November 20.
+--     The 14:30–15:00 time slot overlaps; EXPECT ERROR.
 INSERT INTO interview
 (application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -133,15 +134,15 @@ VALUES
  'online', 'https://meet.example.test/m4-b1',
  'scheduled', NULL, 'technical');
 
--- B2. UPDATE làm phát sinh overlap:
---     Bước 1: chạy riêng INSERT bên dưới để tạo Interview 9905 hợp lệ
---             cho Employer 203 vào 11:30–12:00 ngày 19/11.
---     Bước 2: chạy riêng UPDATE tiếp theo, đổi sang 10:30–10:45.
---             Interview 903 của Employer 203 đang là 10:00–11:00,
---             nên UPDATE phải bị từ chối.
---     B3. Sau khi kiểm thử, xóa 9905 nếu INSERT bước 1 thành công.
+-- B2. UPDATE an interview in a way that creates an overlap:
+--     Step 1: execute the INSERT below separately to create a valid Interview 9905
+--             for Employer 203 from 11:30 to 12:00 on November 19.
+--     Step 2: execute the following UPDATE separately, changing the time to 10:30–10:45.
+--             Interview 903 for Employer 203 is scheduled from 10:00 to 11:00,
+--             so the UPDATE must be rejected.
+--     B3. After testing, delete Interview 9905 if the INSERT in Step 1 succeeded.
 
--- B2 - Step 1: EXPECT SUCCESS (chạy riêng)
+-- B2 - Step 1: EXPECT SUCCESS (execute separately)
 INSERT INTO interview
 (interview_id, application_id, conducting_employer_id,
  start_time, end_time, interview_mode, venue_or_meeting_link,
@@ -151,20 +152,20 @@ VALUES
  'online', 'https://meet.example.test/m4-b2',
  'scheduled', NULL, 'technical');
 
--- B2 - Step 2: EXPECT ERROR (chạy riêng sau khi Step 1 thành công)
+-- B2 - Step 2: EXPECT ERROR (execute separately after Step 1 succeeds)
 UPDATE interview
 SET start_time = '2026-11-19 10:30:00',
     end_time   = '2026-11-19 10:45:00'
 WHERE interview_id = 9905;
 
--- B3. Dọn bản ghi kiểm thử 9905 sau khi hoàn thành B2.
---     Chạy riêng; DELETE không thể tạo ra xung đột lịch.
+-- B3. Clean up test record 9905 after completing B2.
+--     Execute separately; DELETE cannot create a scheduling conflict.
 DELETE FROM interview
 WHERE interview_id = 9905;
 
--- =============================================================== PHẦN C
--- Kiểm tra lại dữ liệu seed sau khi kiểm thử.
--- Không có Interview ID 9901–9905 nào còn tồn tại.
+-- =============================================================== SECTION C
+-- Verify the seed data again after testing.
+-- No Interview with ID 9901–9905 should remain.
 SELECT interview_id, conducting_employer_id,
        start_time, end_time, interview_status
 FROM interview
@@ -173,4 +174,4 @@ ORDER BY interview_id;
 SELECT COUNT(*) AS remaining_test_rows
 FROM interview
 WHERE interview_id BETWEEN 9901 AND 9905;
--- Kết quả mong đợi: 0
+-- Expected result: 0
