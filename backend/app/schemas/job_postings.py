@@ -37,3 +37,9 @@ class JobPostingInput(BaseModel):
         if len(value.encode("utf-8")) > 65_535:
             raise ValueError("Text must fit within 65,535 UTF-8 bytes.")
         return value
+
+
+class JobStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_status: Literal["open", "closed"]

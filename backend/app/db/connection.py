@@ -33,6 +33,7 @@ def database_cursor(*, write=False):
                 "The job posting does not exist.",
                 "The job posting to update does not exist.",
                 "The job posting to delete does not exist.",
+                "Job posting does not exist.",
             } else 422
             raise HTTPException(status, error.msg) from error
         if error.errno == 1451:

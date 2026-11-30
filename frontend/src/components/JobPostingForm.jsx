@@ -9,13 +9,26 @@ const experience = displayOptions({
 });
 const method = displayOptions({ on_site: 'On-site', external: 'External' });
 
-export function newJob(today = '') {
+export function newJob(today = '', companyId = '') {
   return {
-    company_id: '', campaign_id: '', category_id: '', title: '', description: '',
-    working_hours: '', saturday_work_policy: 'not_specified', job_level: '',
-    required_experience: 'no_experience', min_salary: '', max_salary: '',
-    employment_type: 'full_time', posted_date: today, application_deadline: '',
-    application_method: 'on_site', contact_detail: '', employee_responsibilities: '', requirements: '',
+    company_id: companyId ? String(companyId) : '',
+    campaign_id: '',
+    category_id: '',
+    title: '',
+    description: '',
+    working_hours: '',
+    saturday_work_policy: 'not_specified',
+    job_level: '',
+    required_experience: 'no_experience',
+    min_salary: '',
+    max_salary: '',
+    employment_type: 'full_time',
+    posted_date: today,
+    application_deadline: '',
+    application_method: 'on_site',
+    contact_detail: '',
+    employee_responsibilities: '',
+    requirements: '',
   };
 }
 
@@ -61,14 +74,17 @@ function FormField({
   };
 
   return (
-    <div className={wide ? 'form-field field-wide' : 'form-field'}>
+    <div className={wide ? 'field-full' : ''}>
       <label htmlFor={name} className="form-label">
-        {label}{optional && <span className="field-note">Optional</span>}
+        {label}
+        {optional && <span className="field-optional-tag">(Optional)</span>}
       </label>
       {options ? (
         <select {...props} className="form-select">
           {placeholder && <option value="">{placeholder}</option>}
-          {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          {options.map(({ value: optValue, label: optLabel }) => (
+            <option key={optValue} value={optValue}>{optLabel}</option>
+          ))}
         </select>
       ) : multiline ? (
         <textarea {...props} className="form-control" rows={3} placeholder={placeholder} />
@@ -79,64 +95,80 @@ function FormField({
   );
 }
 
-export default function JobPostingForm({ form, options, busy, editing, onChange, onSave, onDelete }) {
+export default function JobPostingForm({
+  form, options, busy, editing, lockedCompanyName, onChange, onSave, onDelete,
+}) {
   const field = (name, label, props) => (
     <FormField name={name} label={label} value={form[name]} onChange={onChange} {...props} />
   );
   const choices = (rows, key) => rows.map((row) => ({ value: row[key], label: row.name }));
-  const campaigns = options.campaigns.filter((row) => String(row.company_id) === form.company_id);
+  const campaigns = options.my_campaigns || options.campaigns.filter((row) => String(row.company_id) === form.company_id);
   const salaryAttrs = { optional: true, type: 'number', min: '0.01', max: '9999999999.99', step: '0.01' };
 
   return (
     <form onSubmit={onSave}>
       <fieldset disabled={busy}>
-        <section className="form-section" aria-labelledby="posting-details">
-          <h3 id="posting-details">Posting details</h3>
-          <div className="form-grid">
-            {field('title', 'Job title', { wide: true, maxLength: 255, placeholder: 'e.g. Backend Engineer' })}
-            {field('company_id', 'Company', {
-              options: choices(options.companies, 'company_id'), placeholder: 'Select company',
-            })}
-            {field('campaign_id', 'Campaign', {
+        <section className="form-section-box" aria-labelledby="posting-details">
+          <h2 id="posting-details" className="form-section-title">Posting details</h2>
+          <div className="editor-form-grid">
+            {field('title', 'Job title', { wide: true, maxLength: 255, placeholder: 'e.g. Senior Backend Engineer' })}
+            <div>
+              <label htmlFor="company_readonly" className="form-label">Company (Assigned Employer)</label>
+              <input
+                id="company_readonly"
+                className="form-control"
+                value={lockedCompanyName || ''}
+                readOnly
+                disabled
+              />
+            </div>
+            {field('campaign_id', 'Recruitment Campaign', {
               options: choices(campaigns, 'campaign_id'),
-              placeholder: form.company_id ? 'Select campaign' : 'Select a company first',
-              disabled: !form.company_id,
+              placeholder: campaigns.length ? 'Select your campaign' : 'No campaigns owned by your account',
+              disabled: campaigns.length === 0,
             })}
             {field('category_id', 'Specialisation', {
               options: choices(options.categories, 'category_id'), placeholder: 'Select specialisation',
             })}
-            {field('job_level', 'Job level', { maxLength: 50, placeholder: 'e.g. Mid-level' })}
+            {field('job_level', 'Job level', { maxLength: 50, placeholder: 'e.g. Mid-level, Senior' })}
             {field('employment_type', 'Employment type', { options: employment })}
             {field('required_experience', 'Required experience', { options: experience })}
-            {field('working_hours', 'Working hours', { maxLength: 100, placeholder: 'e.g. 09:00–18:00' })}
-            {field('saturday_work_policy', 'Saturday work', { options: saturday })}
+            {field('working_hours', 'Working hours', { maxLength: 100, placeholder: 'e.g. Monday-Friday, 09:00-18:00' })}
+            {field('saturday_work_policy', 'Saturday work policy', { options: saturday })}
             {field('min_salary', 'Minimum salary (VND)', salaryAttrs)}
             {field('max_salary', 'Maximum salary (VND)', salaryAttrs)}
           </div>
         </section>
-        <section className="form-section" aria-labelledby="applications">
-          <h3 id="applications">Applications</h3>
-          <div className="form-grid">
+
+        <section className="form-section-box" aria-labelledby="applications">
+          <h2 id="applications" className="form-section-title">Timeline & Application Method</h2>
+          <div className="editor-form-grid">
             {field('posted_date', 'Posted date', { type: 'date', max: editing ? undefined : options.today })}
             {field('application_deadline', 'Application deadline', { type: 'date', min: editing ? undefined : options.today })}
             {field('application_method', 'Application method', { options: method })}
             {field('contact_detail', 'Contact details', {
-              optional: form.application_method !== 'external', maxLength: 255, placeholder: 'Email, phone or URL',
+              optional: form.application_method !== 'external', maxLength: 255, placeholder: 'Email, phone or external URL',
             })}
           </div>
         </section>
-        <section className="form-section" aria-labelledby="role-overview">
-          <h3 id="role-overview">Role overview</h3>
-          <div className="form-grid">
+
+        <section className="form-section-box" aria-labelledby="role-overview">
+          <h2 id="role-overview" className="form-section-title">Role Overview</h2>
+          <div className="editor-form-grid">
             {field('description', 'Job description', { wide: true, multiline: true })}
             {field('employee_responsibilities', 'Responsibilities', { wide: true, multiline: true, maxLength: 255 })}
             {field('requirements', 'Requirements', { wide: true, multiline: true })}
           </div>
         </section>
-        <div className="form-actions">
-          {editing && <button className="btn btn-outline-danger" type="button" onClick={onDelete}>Delete posting</button>}
-          <button className="btn btn-success ms-auto" type="submit">
-            {busy ? 'Working…' : editing ? 'Save changes' : 'Create posting'}
+
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          {editing && (
+            <button className="btn-danger-outline" type="button" onClick={onDelete}>
+              Delete posting
+            </button>
+          )}
+          <button className="btn-cta ms-auto" type="submit">
+            {busy ? 'Saving…' : editing ? 'Save changes' : 'Create posting'}
           </button>
         </div>
       </fieldset>

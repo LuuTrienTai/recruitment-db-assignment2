@@ -26,7 +26,7 @@ Chạy lần lượt các script dưới đây bằng client hỗ trợ `DELIMIT
 
 - **M1:** `tests/m1_fn_candidate_acceptance_rate.sql` (Phần A dùng `TRANSACTION` + `ROLLBACK`, Phần B tự bắt `SQLSTATE '45000'`).
 - **M2:** `tests/m2_sp_search_job_postings.sql` (Phần A chạy `CALL` kiểm tra lọc/sắp xếp trên seed; Phần B chạy từng câu một để kiểm tra lỗi).
-- **M3:** `tests/m3_job_crud.sql` (`TRANSACTION` + `ROLLBACK`); chạy từng câu một trong `tests/m3_job_crud_expected_errors.sql` để kiểm tra thông báo lỗi.
+- **M3:** `tests/m3_job_crud_tests.sql` (`TRANSACTION` + `ROLLBACK`); chạy từng câu một trong `tests/m3_job_crud_expected_errors.sql` để kiểm tra thông báo lỗi.
 - **M4:** `tests/test_m4_application_count.sql` và `tests/test_m4_business_constraint.sql` (Phần B chạy từng câu một).
 - **M5:** `tests/m5_sp_report_job_applications.sql` và `tests/m5_fn_employer_recruitment_budget.sql` (Phần B chạy từng câu một); tùy chọn chạy `python database/tests/m5_verify_random.py` với `mysql-connector-python` và `.env` để đối chiếu ngẫu nhiên.
 - **M6:** `tests/m6_change_job_status.sql` (`TRANSACTION` + `ROLLBACK`, in `PASS` khi đạt).

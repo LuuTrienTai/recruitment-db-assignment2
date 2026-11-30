@@ -71,7 +71,7 @@ M2 + M6 đối chiếu cách gọi, tên trường, định dạng ngày, NULL, 
 
 ## M3 — Job Posting CRUD (2.1)
 
-- File: `database/procedures/m3_job_crud.sql`; test: `database/tests/m3_job_crud.sql`, `database/tests/m3_job_crud_expected_errors.sql`.
+- File: `database/procedures/m3_job_crud.sql`; test: `database/tests/m3_job_crud_tests.sql`, `database/tests/m3_job_crud_expected_errors.sql`.
 - Các procedure:
   - `sp_validate_job_posting(...)`: helper kiểm tra tính hợp lệ các trường dữ liệu, mức lương dương (`> 0`), `min_salary <= max_salary`, `application_deadline > posted_date`, `contact_detail` bắt buộc khi `application_method = 'external'`, `category_id` thuộc cấp `'specialisation'`, `company_id` tồn tại và khớp với công ty của người tạo `campaign_id`.
   - `sp_create_job_posting(..., OUT p_job_posting_id INT UNSIGNED)`: tạo tin mới với trạng thái mặc định `'open'`; yêu cầu `p_posted_date <= CURRENT_DATE()` và `p_application_deadline >= CURRENT_DATE()`.
@@ -165,3 +165,24 @@ M2 + M6 đối chiếu cách gọi, tên trường, định dạng ngày, NULL, 
 - Procedure chỉ cập nhật `job_posting.job_status`. M3 tạo tin với `open` và phụ trách sửa các trường thông tin khác. Backend quản lý transaction nếu gọi cùng các thao tác khác và kiểm tra quyền thao tác của người dùng trước khi gọi.
 - Ví dụ trên seed, `CALL sp_change_job_status(701, 'closed');` trả `701, closed`. `CALL sp_change_job_status(703, 'open');` báo đã quá hạn khi ngày hiện tại sau 2026-10-31.
 - SC12 còn cần tác vụ định kỳ đóng các tin khi thời gian trôi qua. Procedure này xử lý yêu cầu đổi trạng thái theo từng tin.
+
+
+## Phần 3 — Tích hợp Backend API, Frontend Route & Phân quyền (RBAC)
+
+- **Xác thực (`POST /api/auth/login`, `GET /api/auth/me`):**
+  - Kiểm tra `user_account` qua `email_address` và mật khẩu `SHA2(..., 256)`, yêu cầu `registration_method = 'email'` và `account_status = 'active'`.
+  - Xác định vai trò từ các bảng con theo EERD: `candidate`, `employer` (kèm `company_id`, `company_name`, `job_title`), `administrator` (kèm `administrative_access_level`).
+  - Cấp Bearer token ký HMAC-SHA256 (`Authorization: Bearer <token>`), hết hạn sau 24 giờ.
+- **Ma trận Route & Quyền truy cập:**
+  - `/login`: Đăng nhập bằng email/mật khẩu hoặc chọn nhanh tài khoản demo (`GET /api/auth/demo-accounts`).
+  - `/jobs` (**Mục 3.2 — Cả 3 vai trò**):
+    - Gọi `GET /api/job-postings/search` → `CALL sp_search_job_postings(...)` và `GET /api/job-postings/{id}` → `CALL sp_get_job_posting(...)`.
+    - `employer` chỉ có quyền **Edit / Delete** trên tin do chính công ty và chiến dịch (`created_by_employer_id` hoặc `managed_by_employer_id`) của mình sở hữu.
+    - `employer` (chủ sở hữu) và `administrator` có quyền **Đóng / Mở tin** (`PATCH /api/job-postings/{id}/status` → `CALL sp_change_job_status`).
+  - `/employer/postings`, `/employer/postings/new`, `/employer/postings/:id/edit` (**Mục 3.1 — Chỉ `employer`**):
+    - Gọi `sp_create_job_posting`, `sp_get_job_posting`, `sp_update_job_posting`, `sp_delete_job_posting`, `sp_change_job_status`.
+    - Backend khóa `company_id` theo employer đăng nhập và kiểm tra quyền sở hữu `recruitment_campaign` (`403` nếu thao tác tin/campaign của công ty hoặc employer khác).
+  - `/analytics` (**Mục 3.3 — Thích ứng theo 3 vai trò**):
+    - `candidate`: xem **Candidate Acceptance Rate** (`GET /api/analytics/candidate-acceptance` → `fn_candidate_acceptance_rate`) cho chính mình.
+    - `employer`: xem **Application Report** (`GET /api/analytics/application-report` → `sp_report_job_applications`, tự scope `company_id`) và **Recruitment Budget** (`GET /api/analytics/employer-budget` → `fn_employer_recruitment_budget`, tự scope `employer_id`).
+    - `administrator`: xem đầy đủ cả 3 báo cáo/hàm phân tích cho mọi công ty, employer và ứng viên trên toàn hệ thống.
