@@ -228,12 +228,19 @@ CREATE PROCEDURE sp_update_job_posting(
     IN p_requirements TEXT
 )
 BEGIN
+    DECLARE v_job_status VARCHAR(25) DEFAULT NULL;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_job_status = NULL;
+
     IF p_job_posting_id IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Job posting ID is required.';
     END IF;
-    IF NOT EXISTS (
-        SELECT 1 FROM job_posting WHERE job_posting_id = p_job_posting_id
-    ) THEN
+    -- Serialize the deadline edit with status changes for this posting.
+    SELECT job_status INTO v_job_status
+    FROM job_posting
+    WHERE job_posting_id = p_job_posting_id
+    FOR UPDATE;
+
+    IF v_job_status IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The job posting to update does not exist.';
     END IF;
 
@@ -244,6 +251,11 @@ BEGIN
         p_application_deadline, p_application_method, p_contact_detail,
         p_employee_responsibilities, p_requirements
     );
+
+    IF v_job_status = 'open' AND p_application_deadline < CURRENT_DATE() THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'An open job posting cannot have a past application deadline.';
+    END IF;
 
     UPDATE job_posting
     SET category_id = p_category_id,

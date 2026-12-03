@@ -48,10 +48,13 @@ export function formToPayload(form) {
   };
 }
 
-export function validateJobForm(form, today, creating) {
+export function validateJobForm(form, today, creating, jobStatus) {
   if (creating && form.posted_date > today) return 'Posted date must be today or earlier.';
   if (form.application_deadline <= form.posted_date) return 'Application deadline must be later than the posted date.';
   if (creating && form.application_deadline < today) return 'A new posting must have a current or future deadline.';
+  if (!creating && jobStatus === 'open' && form.application_deadline < today) {
+    return 'An open job posting cannot have a past application deadline.';
+  }
   if (form.min_salary && form.max_salary && Number(form.min_salary) > Number(form.max_salary)) {
     return 'Minimum salary cannot exceed maximum salary.';
   }

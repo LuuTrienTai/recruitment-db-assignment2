@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ClipboardText } from '@phosphor-icons/react';
 import { JobPostings } from '../api/jobPostings.js';
 import JobPostingForm, {
@@ -14,6 +14,7 @@ export default function JobPostingEditorPage() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
+  const { pathname, state } = useLocation();
   const { user } = useAuth();
 
   const [options, setOptions] = useState(null);
@@ -65,13 +66,24 @@ export default function JobPostingEditorPage() {
     };
   }, [id, editing, user.company_id, user.company_name]);
 
+  useEffect(() => {
+    const createdPostingId = state?.createdPostingId;
+    if (!editing || createdPostingId == null || String(createdPostingId) !== id) return;
+
+    setNotice({
+      type: 'success',
+      message: `Posting #${createdPostingId} created successfully.`,
+    });
+    navigate(pathname, { replace: true, state: null });
+  }, [editing, id, navigate, pathname, state]);
+
   function changeField(name, value) {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
   async function handleSave(event) {
     event.preventDefault();
-    const error = validateJobForm(form, options.today, !editing);
+    const error = validateJobForm(form, options.today, !editing, postingMeta?.job_status);
     if (error) {
       setNotice({ type: 'danger', message: error });
       return;
@@ -84,15 +96,20 @@ export default function JobPostingEditorPage() {
       const saved = editing
         ? await JobPostings.update(id, payload)
         : await JobPostings.create(payload);
+      if (!editing) {
+        navigate(`/employer/postings/${saved.job_posting_id}/edit`, {
+          replace: true,
+          state: { createdPostingId: saved.job_posting_id },
+        });
+        return;
+      }
+
       setPostingMeta(saved);
       setForm(jobToForm(saved));
       setNotice({
         type: 'success',
-        message: `Posting #${saved.job_posting_id} ${editing ? 'updated' : 'created'} successfully.`,
+        message: `Posting #${saved.job_posting_id} updated successfully.`,
       });
-      if (!editing) {
-        navigate(`/employer/postings/${saved.job_posting_id}/edit`, { replace: true });
-      }
     } catch (err) {
       setNotice({ type: 'danger', message: err.message });
     } finally {
@@ -149,7 +166,7 @@ export default function JobPostingEditorPage() {
         <div className="surface-card text-center py-5 text-secondary">Loading form…</div>
       ) : ownershipBlocked ? (
         <div className="surface-card">
-          <h2 className="h5 text-danger mb-2">Ownership Restriction (403)</h2>
+          <h2 className="h5 text-danger mb-2">You don’t have permission to edit this posting</h2>
           <p className="text-secondary mb-3">{ownershipBlocked}</p>
           <Link to="/employer/postings" className="btn-brand">
             <ArrowLeft size={16} aria-hidden="true" />
