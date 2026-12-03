@@ -132,6 +132,26 @@ CALL sp_update_job_posting(
     'This update must not be applied.'
 );
 
+-- Expected on unmodified seed: "An open job posting cannot have a past application deadline."
+CALL sp_update_job_posting(
+    701, 4, 401, 601,
+    'Open Posting with Past Deadline',
+    'The deadline is after the posted date but before today.',
+    'Monday-Friday, 09:00-18:00',
+    'off',
+    'Senior',
+    '3_5_years',
+    30000000,
+    45000000,
+    'full_time',
+    CURRENT_DATE() - INTERVAL 2 DAY,
+    CURRENT_DATE() - INTERVAL 1 DAY,
+    'on_site',
+    NULL,
+    'Demonstrate the deadline rule for open postings.',
+    'This update must not be applied.'
+);
+
 -- Expected: "Contact details are required for an external application."
 CALL sp_create_job_posting(
     4, 401, 601,

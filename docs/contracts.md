@@ -77,7 +77,7 @@ M2 + M6 đối chiếu cách gọi, tên trường, định dạng ngày, NULL, 
   - `sp_create_job_posting(..., OUT p_job_posting_id INT UNSIGNED)`: tạo tin mới với trạng thái mặc định `'open'`; yêu cầu `p_posted_date <= CURRENT_DATE()` và `p_application_deadline >= CURRENT_DATE()`.
   - `sp_get_job_posting(p_job_posting_id INT UNSIGNED)`: trả chi tiết 1 dòng từ `job_posting` (báo lỗi nếu `NULL` hoặc không tồn tại).
   - `sp_list_job_postings()`: trả toàn bộ `job_posting` sắp xếp `posted_date DESC, job_posting_id DESC`.
-  - `sp_update_job_posting(p_job_posting_id INT UNSIGNED, ...)`: cập nhật thông tin tin tuyển dụng (không thay đổi `job_status` — phần đổi trạng thái do M6 `sp_change_job_status` phụ trách).
+  - `sp_update_job_posting(p_job_posting_id INT UNSIGNED, ...)`: cập nhật thông tin tin tuyển dụng (không thay đổi `job_status` — phần đổi trạng thái do M6 `sp_change_job_status` phụ trách). Tin đang `open` phải có `p_application_deadline >= CURRENT_DATE()`. Tin đã đóng có thể giữ hạn trong quá khứ.
   - `sp_delete_job_posting(p_job_posting_id INT UNSIGNED)`: chỉ cho phép xóa khi tin chưa có bản ghi `application` nào; nếu đã có hồ sơ ứng tuyển thì báo lỗi `'Cannot delete a job posting with applications; close it instead to preserve recruitment history.'` để bảo toàn lịch sử tuyển dụng.
 - Lỗi (`SQLSTATE '45000'`): trả thông báo tiếng Anh cụ thể cho từng trường thiếu/sai miền giá trị, sai ngày (`'Application deadline must be later than the posted date.'`), lương không dương (`'Salary values must be positive.'`), sai cấp danh mục, không khớp công ty của campaign, ID không tồn tại hoặc xóa tin đã có hồ sơ.
 

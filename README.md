@@ -35,6 +35,17 @@ Cần **Docker Desktop**, **Python 3.12+** và **Node.js >= 22.12**. Chạy tạ
 
 Script [demo.sh](demo.sh) tự động tạo `.env` (nếu chưa có), khởi động MySQL 8.4, nạp đủ 11 file SQL nếu database còn rỗng, cài đặt `.venv` / `node_modules` (nếu thiếu) và mở đồng thời Backend + Frontend. Nhấn `Ctrl+C` để dừng.
 
+Khi cập nhật từ bản trước của mục 3.1 và MySQL đã có dữ liệu, nạp lại
+procedure M3 trong lúc container `db` đang chạy:
+
+```bash
+docker compose exec -T db sh -c \
+  'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+  < database/procedures/m3_job_crud.sql
+```
+
+Script trên cài lại stored procedure và giữ dữ liệu trong các bảng.
+
 ### Hoặc chạy thủ công từng bước
 
 ### 1. Chuẩn bị database & nạp toàn bộ SQL
@@ -110,7 +121,7 @@ Mở [website TalentHub](http://localhost:5173). Kiểm tra kết nối database
    - Vào **My Insights (`/analytics`)** xem tỷ lệ hồ sơ được nhận (`fn_candidate_acceptance_rate`).
 2. **Employer (`minh.do@lotus.example.test` — Lotus Digital):**
    - Vào **Manage Postings (`/employer/postings`)** chỉ thấy các tin thuộc chiến dịch của mình (`701`, `706`, `707`). Tạo mới một tin (công ty tự cố định `Lotus Digital`), sửa rồi xóa tin vừa tạo.
-   - Thử xóa tin `701` (đã có ứng viên) để thấy thông báo lỗi nghiệp vụ từ DB. Thử mở `/employer/postings/702/edit` (của Mekong Commerce) để thấy kiểm tra quyền sở hữu EERD (`403`).
+   - Thử xóa tin `701` (đã có ứng viên) để thấy thông báo lỗi nghiệp vụ từ DB. Thử mở `/employer/postings/702/edit` (của Mekong Commerce) để thấy thông báo tài khoản không có quyền sửa tin.
    - Vào **Hiring Analytics (`/analytics`)** xem báo cáo hồ sơ công ty Lotus Digital (`sp_report_job_applications`) và ngân sách đã khai báo (`fn_employer_recruitment_budget` = `900.000.000 VND`).
 3. **Administrator (`quang.admin@example.test`):**
    - Vào **Job Board (`/jobs`)** để đóng/mở tin tuyển dụng bất kỳ (`sp_change_job_status`).

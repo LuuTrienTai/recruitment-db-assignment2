@@ -190,7 +190,7 @@ export default function EmployerPostingsPage() {
         <div>
           <h2 className="h6 mb-0">Quick Load Posting by ID</h2>
           <p className="text-secondary small mb-0">
-            Verify EERD ownership enforcement (attempting to open another company&apos;s ID returns 403).
+            Enter the ID of a posting in one of your campaigns to open its editor.
           </p>
         </div>
         <form className="d-flex align-items-center gap-2" onSubmit={openById}>
