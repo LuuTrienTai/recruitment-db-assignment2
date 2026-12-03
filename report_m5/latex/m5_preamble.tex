@@ -16,6 +16,7 @@
 \definecolor{m5str}{RGB}{163,21,21}
 \definecolor{m5com}{RGB}{0,110,0}
 \definecolor{m5bg}{RGB}{248,248,250}
+\definecolor{m5brk}{gray}{0.6}
 
 \lstdefinestyle{m5sql}{
   language=SQL,
@@ -27,7 +28,8 @@
   frame=single, rulecolor=\color{black!25},
   numbers=left, numberstyle=\tiny\color{black!45}, numbersep=6pt,
   xleftmargin=1.6em, framexleftmargin=1.4em,
-  breaklines=true, breakatwhitespace=true, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true,
+  breakindent=2.5em, postbreak=\mbox{\textcolor{m5brk}{$\hookrightarrow$}\space}, columns=fullflexible, keepspaces=true,
   showstringspaces=false, tabsize=4, upquote=true,
   morekeywords={DELIMITER,PROCEDURE,FUNCTION,RETURNS,DECLARE,CURSOR,HANDLER,CONTINUE,
     FOUND,OPEN,FETCH,CLOSE,LOOP,LEAVE,SIGNAL,SQLSTATE,MESSAGE_TEXT,IF,THEN,ELSE,END,

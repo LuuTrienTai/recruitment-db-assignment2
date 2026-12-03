@@ -93,17 +93,17 @@ BEGIN
     -- ---------------------------------------------------------------- validate
     IF p_employer_id IS NULL THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Mã employer (p\_employer\_id) là bắt buộc.\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Mã}@*) (*@\textcolor{m5str}{employer}@*) (*@\textcolor{m5str}{(p\textunderscore{}employer\textunderscore{}id)}@*) (*@\textcolor{m5str}{là}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{buộc.\textquotesingle}@*);
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM employer WHERE employer_id = p_employer_id) THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Employer (p\_employer\_id) không tồn tại.\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Employer}@*) (*@\textcolor{m5str}{(p\textunderscore{}employer\textunderscore{}id)}@*) (*@\textcolor{m5str}{không}@*) (*@\textcolor{m5str}{tồn}@*) (*@\textcolor{m5str}{tại.\textquotesingle}@*);
     END IF;
 
     IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày bắt đầu (p\_from\_date) phải nhỏ hơn hoặc bằng ngày kết thúc (p\_to\_date).\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{đầu}@*) (*@\textcolor{m5str}{(p\textunderscore{}from\textunderscore{}date)}@*) (*@\textcolor{m5str}{phải}@*) (*@\textcolor{m5str}{nhỏ}@*) (*@\textcolor{m5str}{hơn}@*) (*@\textcolor{m5str}{hoặc}@*) (*@\textcolor{m5str}{bằng}@*) (*@\textcolor{m5str}{ngày}@*) (*@\textcolor{m5str}{kết}@*) (*@\textcolor{m5str}{thúc}@*) (*@\textcolor{m5str}{(p\textunderscore{}to\textunderscore{}date).\textquotesingle}@*);
     END IF;
 
     -- ------------------------------------------------------------- calculate
@@ -126,10 +126,10 @@ BEGIN
     CLOSE cur_need;
 
     IF v_need_count > 0 AND v_known_count = 0 THEN
-        RETURN NULL;   (*@\textcolor{m5com}{\itshape -{}- có nhu cầu nhưng chưa nhu cầu nào xác định ngân sách}@*)
+        RETURN NULL;   (*@\textcolor{m5com}{\itshape -{}-}@*) (*@\textcolor{m5com}{\itshape có}@*) (*@\textcolor{m5com}{\itshape nhu}@*) (*@\textcolor{m5com}{\itshape cầu}@*) (*@\textcolor{m5com}{\itshape nhưng}@*) (*@\textcolor{m5com}{\itshape chưa}@*) (*@\textcolor{m5com}{\itshape nhu}@*) (*@\textcolor{m5com}{\itshape cầu}@*) (*@\textcolor{m5com}{\itshape nào}@*) (*@\textcolor{m5com}{\itshape xác}@*) (*@\textcolor{m5com}{\itshape định}@*) (*@\textcolor{m5com}{\itshape ngân}@*) (*@\textcolor{m5com}{\itshape sách}@*)
     END IF;
 
-    RETURN v_total;    (*@\textcolor{m5com}{\itshape -{}- 0 nếu không có nhu cầu trong kỳ}@*)
+    RETURN v_total;    (*@\textcolor{m5com}{\itshape -{}-}@*) (*@\textcolor{m5com}{\itshape 0}@*) (*@\textcolor{m5com}{\itshape nếu}@*) (*@\textcolor{m5com}{\itshape không}@*) (*@\textcolor{m5com}{\itshape có}@*) (*@\textcolor{m5com}{\itshape nhu}@*) (*@\textcolor{m5com}{\itshape cầu}@*) (*@\textcolor{m5com}{\itshape trong}@*) (*@\textcolor{m5com}{\itshape kỳ}@*)
 END$$
 DELIMITER ;
 \end{lstlisting}

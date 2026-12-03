@@ -65,23 +65,23 @@ BEGIN
     -- ---------------------------------------------------------------- validate
     IF p_min_applications IS NULL THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số hồ sơ tối thiểu (p\_min\_applications) là bắt buộc; nhập 0 để hiển thị cả tin chưa có hồ sơ.\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ}@*) (*@\textcolor{m5str}{tối}@*) (*@\textcolor{m5str}{thiểu}@*) (*@\textcolor{m5str}{(p\textunderscore{}min\textunderscore{}applications)}@*) (*@\textcolor{m5str}{là}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{buộc;}@*) (*@\textcolor{m5str}{nhập}@*) (*@\textcolor{m5str}{0}@*) (*@\textcolor{m5str}{để}@*) (*@\textcolor{m5str}{hiển}@*) (*@\textcolor{m5str}{thị}@*) (*@\textcolor{m5str}{cả}@*) (*@\textcolor{m5str}{tin}@*) (*@\textcolor{m5str}{chưa}@*) (*@\textcolor{m5str}{có}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ.\textquotesingle}@*);
     END IF;
 
     IF p_min_applications < 0 THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số hồ sơ tối thiểu (p\_min\_applications) không được âm.\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ}@*) (*@\textcolor{m5str}{tối}@*) (*@\textcolor{m5str}{thiểu}@*) (*@\textcolor{m5str}{(p\textunderscore{}min\textunderscore{}applications)}@*) (*@\textcolor{m5str}{không}@*) (*@\textcolor{m5str}{được}@*) (*@\textcolor{m5str}{âm.\textquotesingle}@*);
     END IF;
 
     IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày bắt đầu (p\_from\_date) phải nhỏ hơn hoặc bằng ngày kết thúc (p\_to\_date).\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{đầu}@*) (*@\textcolor{m5str}{(p\textunderscore{}from\textunderscore{}date)}@*) (*@\textcolor{m5str}{phải}@*) (*@\textcolor{m5str}{nhỏ}@*) (*@\textcolor{m5str}{hơn}@*) (*@\textcolor{m5str}{hoặc}@*) (*@\textcolor{m5str}{bằng}@*) (*@\textcolor{m5str}{ngày}@*) (*@\textcolor{m5str}{kết}@*) (*@\textcolor{m5str}{thúc}@*) (*@\textcolor{m5str}{(p\textunderscore{}to\textunderscore{}date).\textquotesingle}@*);
     END IF;
 
     IF p_company_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM company WHERE company_id = p_company_id) THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Công ty (p\_company\_id) không tồn tại.\textquotesingle}@*);
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Công}@*) (*@\textcolor{m5str}{ty}@*) (*@\textcolor{m5str}{(p\textunderscore{}company\textunderscore{}id)}@*) (*@\textcolor{m5str}{không}@*) (*@\textcolor{m5str}{tồn}@*) (*@\textcolor{m5str}{tại.\textquotesingle}@*);
     END IF;
 
     -- ------------------------------------------------------------------ report
