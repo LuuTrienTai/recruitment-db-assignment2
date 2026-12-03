@@ -1,15 +1,22 @@
 % =====================================================================
 % Database Systems (CO2013) — Assignment 2 — part M5
 % Sections 2.3.2 (Procedure 2) and 2.4.2 (Function 2)
-% Compile with pdfLaTeX (Overleaf default) or XeLaTeX.
+% Compile with pdfLaTeX (Overleaf default), XeLaTeX or LuaLaTeX.
 % To merge into the team report: copy m5_preamble.tex, sections/ and
 % images/, add \input{m5_preamble} to its preamble and \input each
 % section file where 2.3.2 and 2.4.2 belong.
 % =====================================================================
 \documentclass[a4paper,12pt]{article}
 
-\usepackage[utf8]{inputenc}
-\usepackage[T5]{fontenc}            % Vietnamese error messages in the code
+% Vietnamese error messages appear in the code listings.
+% pdfLaTeX needs the T5 encoding (vntex); XeLaTeX/LuaLaTeX need a Unicode font.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+\else
+  \usepackage{fontspec}             % Latin Modern (OpenType) has Vietnamese glyphs
+\fi
 \usepackage[vietnamese,english]{babel} % English captions, Vietnamese glyphs
 \usepackage[a4paper,left=2.5cm,right=2.5cm,top=3cm,bottom=2.6cm,headheight=34pt]{geometry}
 \usepackage{fancyhdr}

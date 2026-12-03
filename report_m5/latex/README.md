@@ -19,7 +19,9 @@ and the M5 test scripts (`database/tests/m5_*.sql`).
 
 1. Overleaf → **New Project → Upload Project** → choose `report_m5/m5_overleaf.zip`
    (or zip this `latex/` folder).
-2. Compiler: **pdfLaTeX** (Overleaf default). XeLaTeX also works.
+2. Compiler: **pdfLaTeX** (Overleaf default), XeLaTeX or LuaLaTeX. All three were
+   tested: 14 pages, no errors, no missing Vietnamese characters. With XeLaTeX or
+   LuaLaTeX, Vietnamese text can also be copied correctly out of the PDF.
 3. Main document: `main.tex`.
 
 ## Merge into the team's report
@@ -29,15 +31,22 @@ and the M5 test scripts (`database/tests/m5_*.sql`).
 2. In the team's preamble, after `\documentclass`, add:
 
    ```latex
-   \usepackage[utf8]{inputenc}
-   \usepackage[T5]{fontenc}              % Vietnamese error messages in the code
+   \usepackage{iftex}
+   \ifPDFTeX
+     \usepackage[utf8]{inputenc}
+     \usepackage[T5]{fontenc}            % pdfLaTeX: Vietnamese glyphs (vntex)
+   \else
+     \usepackage{fontspec}               % XeLaTeX / LuaLaTeX: Unicode font
+   \fi
    \usepackage[vietnamese,english]{babel}% English captions, Vietnamese glyphs
    \input{m5_preamble}
    ```
 
-   If the team template already loads `vietnam`/`babel` with Vietnamese, keep its own
-   lines and only add `\input{m5_preamble}`. Do not load `lmodern`: it has no T5
-   (Vietnamese) fonts and breaks the compilation.
+   The code listings contain Vietnamese error messages, so the document needs one of
+   these two set-ups. If the team template already loads `vietnam`/`babel` with
+   Vietnamese, keep its own lines and only add `\input{m5_preamble}`.
+   With pdfLaTeX, do not load `lmodern`: it has no T5 (Vietnamese) fonts and the
+   compilation stops with "TeX capacity exceeded".
 3. Where the sections belong:
 
    ```latex
