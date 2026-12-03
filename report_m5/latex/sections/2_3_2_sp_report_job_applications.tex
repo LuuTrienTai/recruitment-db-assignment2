@@ -1,0 +1,304 @@
+% =====================================================================
+% 2.3.2  Procedure 2 — application statistics per job posting
+% Author: Dang Vo Minh Nhut (M5)
+% Needs m5_preamble.tex (listings style "m5sql", booktabs, tabularx, graphicx).
+% =====================================================================
+\subsubsection{Procedure 2: \texttt{sp\_report\_job\_applications}}
+\label{sec:m5-report-procedure}
+
+\paragraph{Purpose.}
+\emph{Application statistics per job posting.} An employer needs to know how each of their job postings performs: in a chosen period,
+how many applications did each posting receive, and at which stage of the hiring process
+are those applications now? \texttt{sp\_report\_job\_applications} answers this question.
+It joins three tables (\texttt{job\_posting}, \texttt{company}, \texttt{application}),
+groups the applications by posting, counts them with aggregate functions, and lets the
+caller keep only the postings with a minimum number of applications through
+\texttt{HAVING}. It only reads data and is the procedure behind the
+\emph{Application Report} screen of section 3.3.
+
+\paragraph{Parameters.}
+Each parameter corresponds to one clause of the query, as required by item 2.3.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l l l X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} & \textbf{Clause} & \textbf{Meaning (NULL value)} \\
+\midrule
+\texttt{p\_from\_date} & \texttt{DATE} & \texttt{ON} & Count only applications submitted on or after this day (NULL: no lower limit). \\
+\texttt{p\_to\_date} & \texttt{DATE} & \texttt{ON} & Count only applications submitted on or before this day; the whole day is included (NULL: no upper limit). \\
+\texttt{p\_company\_id} & \texttt{BIGINT} & \texttt{WHERE} & Keep only the postings of this company (NULL: all companies). \\
+\texttt{p\_min\_applications} & \texttt{INT} & \texttt{HAVING} & Keep only postings with at least this many applications in the period; 0 also shows postings with none (NULL: error). \\
+\bottomrule
+\end{tabularx}
+\caption{Parameters of \texttt{sp\_report\_job\_applications}}
+\label{tab:m5-proc-params}
+\end{table}
+
+\paragraph{Output.}
+One row per job posting: \texttt{job\_posting\_id}, \texttt{title}, \texttt{company\_id},
+\texttt{company\_name}, \texttt{job\_status}, \texttt{posted\_date},
+\texttt{application\_deadline}, \texttt{total\_applications}, one count per application
+status (\texttt{submitted\_count}, \texttt{viewed\_count}, \texttt{interviewing\_count},
+\texttt{accepted\_count}, \texttt{rejected\_count}), and the first and last submission
+time in the period. The rows are ordered by \texttt{total\_applications} from high to low,
+then by \texttt{job\_posting\_id}, so that the order is stable when two postings have the
+same number of applications.
+
+\paragraph{Source code.}
+File \texttt{database/procedures/m5\_application\_report.sql}:
+
+\begin{lstlisting}[style=m5sql]
+USE recruitment_db;
+SET NAMES utf8mb4;
+DROP PROCEDURE IF EXISTS sp_report_job_applications;
+
+DELIMITER $$
+CREATE PROCEDURE sp_report_job_applications(
+    IN p_from_date        DATE,
+    IN p_to_date          DATE,
+    IN p_company_id       BIGINT,
+    IN p_min_applications INT
+)
+BEGIN
+    -- ---------------------------------------------------------------- validate
+    IF p_min_applications IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ}@*) (*@\textcolor{m5str}{tối}@*) (*@\textcolor{m5str}{thiểu}@*) (*@\textcolor{m5str}{(p\textunderscore{}min\textunderscore{}applications)}@*) (*@\textcolor{m5str}{là}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{buộc;}@*) (*@\textcolor{m5str}{nhập}@*) (*@\textcolor{m5str}{0}@*) (*@\textcolor{m5str}{để}@*) (*@\textcolor{m5str}{hiển}@*) (*@\textcolor{m5str}{thị}@*) (*@\textcolor{m5str}{cả}@*) (*@\textcolor{m5str}{tin}@*) (*@\textcolor{m5str}{chưa}@*) (*@\textcolor{m5str}{có}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ.\textquotesingle}@*);
+    END IF;
+
+    IF p_min_applications < 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Số}@*) (*@\textcolor{m5str}{hồ}@*) (*@\textcolor{m5str}{sơ}@*) (*@\textcolor{m5str}{tối}@*) (*@\textcolor{m5str}{thiểu}@*) (*@\textcolor{m5str}{(p\textunderscore{}min\textunderscore{}applications)}@*) (*@\textcolor{m5str}{không}@*) (*@\textcolor{m5str}{được}@*) (*@\textcolor{m5str}{âm.\textquotesingle}@*);
+    END IF;
+
+    IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày}@*) (*@\textcolor{m5str}{bắt}@*) (*@\textcolor{m5str}{đầu}@*) (*@\textcolor{m5str}{(p\textunderscore{}from\textunderscore{}date)}@*) (*@\textcolor{m5str}{phải}@*) (*@\textcolor{m5str}{nhỏ}@*) (*@\textcolor{m5str}{hơn}@*) (*@\textcolor{m5str}{hoặc}@*) (*@\textcolor{m5str}{bằng}@*) (*@\textcolor{m5str}{ngày}@*) (*@\textcolor{m5str}{kết}@*) (*@\textcolor{m5str}{thúc}@*) (*@\textcolor{m5str}{(p\textunderscore{}to\textunderscore{}date).\textquotesingle}@*);
+    END IF;
+
+    IF p_company_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM company WHERE company_id = p_company_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Công}@*) (*@\textcolor{m5str}{ty}@*) (*@\textcolor{m5str}{(p\textunderscore{}company\textunderscore{}id)}@*) (*@\textcolor{m5str}{không}@*) (*@\textcolor{m5str}{tồn}@*) (*@\textcolor{m5str}{tại.\textquotesingle}@*);
+    END IF;
+
+    -- ------------------------------------------------------------------ report
+    SELECT
+        jp.job_posting_id,
+        jp.title,
+        c.company_id,
+        c.name                                   AS company_name,
+        jp.job_status,
+        jp.posted_date,
+        jp.application_deadline,
+        COUNT(a.application_id)                  AS total_applications,
+        COUNT(CASE WHEN a.application_status = 'submitted' THEN 1 END) AS submitted_count,
+        COUNT(CASE WHEN a.application_status = 'viewed' THEN 1 END) AS viewed_count,
+        COUNT(CASE WHEN a.application_status = 'interviewing' THEN 1 END) AS interviewing_count,
+        COUNT(CASE WHEN a.application_status = 'accepted' THEN 1 END) AS accepted_count,
+        COUNT(CASE WHEN a.application_status = 'rejected' THEN 1 END) AS rejected_count,
+        MIN(a.submission_time)                   AS first_submission,
+        MAX(a.submission_time)                   AS last_submission
+    FROM job_posting AS jp
+    INNER JOIN company AS c
+        ON c.company_id = jp.company_id
+    LEFT JOIN application AS a
+        ON  a.job_posting_id = jp.job_posting_id
+        AND (p_from_date IS NULL OR a.submission_time >= p_from_date)
+        AND (p_to_date   IS NULL OR DATE(a.submission_time) <= p_to_date)
+    WHERE (p_company_id IS NULL OR jp.company_id = p_company_id)
+    GROUP BY
+        jp.job_posting_id,
+        jp.title,
+        c.company_id,
+        c.name,
+        jp.job_status,
+        jp.posted_date,
+        jp.application_deadline
+    HAVING COUNT(a.application_id) >= p_min_applications
+    ORDER BY total_applications DESC, jp.job_posting_id ASC;
+END$$
+DELIMITER ;
+\end{lstlisting}
+
+\paragraph{Design and implementation.}
+\begin{itemize}
+  \item \textbf{The period filters the submission time, not the posting date.} The report
+  is about applications received in a period. Filtering on \texttt{posted\_date} would
+  answer a different question and would repeat the job search of Procedure~1
+  (\texttt{sp\_search\_job\_postings}), which the assignment counts as duplicated content.
+  \item \textbf{\texttt{LEFT JOIN} with the date conditions in \texttt{ON}.} An employer
+  must also see the postings that received nothing. A posting without applications in the
+  period produces one row whose application columns are \texttt{NULL}. If the date
+  conditions were placed in \texttt{WHERE}, that row would be removed (a comparison with
+  \texttt{NULL} is never true) and the \texttt{LEFT JOIN} would behave like an
+  \texttt{INNER JOIN}. \texttt{WHERE} therefore only filters the postings (company).
+  \item \textbf{\texttt{COUNT(a.application\_id)}, not \texttt{COUNT(*)}.}
+  \texttt{COUNT} of a column ignores \texttt{NULL}, so the all-\texttt{NULL} row of a
+  posting without applications counts as 0; \texttt{COUNT(*)} would count it as 1.
+  \item \textbf{One count per status with \texttt{COUNT(CASE \ldots{} THEN 1 END)}.}
+  The \texttt{CASE} gives \texttt{NULL} for the other statuses and \texttt{COUNT} skips
+  them. The five status counts always add up to \texttt{total\_applications}. A
+  \texttt{SUM(CASE \ldots{} THEN 1 ELSE 0 END)} gives the same numbers but returns
+  \texttt{DECIMAL} in MySQL; \texttt{COUNT} returns an integer, which is what the
+  application expects.
+  \item \textbf{The whole last day is included without overflow.}
+  \texttt{submission\_time} is a \texttt{DATETIME} and the parameters are \texttt{DATE}s.
+  The lower bound compares with 00:00:00 of \texttt{p\_from\_date}; the upper bound
+  \texttt{DATE(submission\_time) <= p\_to\_date} keeps everything up to 23:59:59 of the
+  last day. The form \texttt{submission\_time < DATE\_ADD(p\_to\_date, INTERVAL 1 DAY)} was
+  rejected: for \texttt{p\_to\_date = '9999-12-31'} the addition returns \texttt{NULL} and
+  no application would be counted.
+  \item \textbf{The count is computed from \texttt{application}.} The derived attribute
+  \texttt{job\_posting.application\_count} (maintained by the trigger of section 2.2.2)
+  counts every application of a posting, regardless of date or status, so it cannot answer
+  a question about a period.
+  \item \textbf{\texttt{GROUP BY}} lists every non-aggregated column of the
+  \texttt{SELECT}, so the query runs under \texttt{ONLY\_FULL\_GROUP\_BY}, which MySQL~8.4
+  enables by default.
+\end{itemize}
+
+\paragraph{Input validation.}
+Before the query runs, every parameter is checked and an error is raised with
+\texttt{SIGNAL SQLSTATE '45000'} and a message that names the parameter
+(Table~\ref{tab:m5-proc-errors}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth} X@{}}
+\toprule
+\textbf{Condition} & \textbf{Message} \\
+\midrule
+\texttt{p\_min\_applications IS NULL} & Số hồ sơ tối thiểu (p\_min\_applications) là bắt buộc; nhập 0 để hiển thị cả tin chưa có hồ sơ. \\
+\texttt{p\_min\_applications < 0} & Số hồ sơ tối thiểu (p\_min\_applications) không được âm. \\
+\texttt{p\_from\_date > p\_to\_date} (both given) & Ngày bắt đầu (p\_from\_date) phải nhỏ hơn hoặc bằng ngày kết thúc (p\_to\_date). \\
+\texttt{p\_company\_id} not in \texttt{company} (also 0 and negative values) & Công ty (p\_company\_id) không tồn tại. \\
+\bottomrule
+\end{tabularx}
+\caption{Errors raised by \texttt{sp\_report\_job\_applications}}
+\label{tab:m5-proc-errors}
+\end{table}
+
+\noindent
+\texttt{p\_min\_applications} may not be \texttt{NULL} because
+\texttt{COUNT(\ldots) >= NULL} is never true: the procedure would silently return nothing.
+\texttt{p\_company\_id} is a signed \texttt{BIGINT}: with \texttt{INT UNSIGNED}, MySQL
+rejects a negative value before the body runs, with the generic error 1264
+\emph{Out of range value}. The script runs \texttt{SET NAMES utf8mb4} so that the
+Vietnamese messages are stored correctly whichever client loads the file.
+
+\paragraph{Demonstration data.}
+The test script \texttt{m5\_sp\_report\_job\_applications.sql} (folder \texttt{database/tests}) adds seven
+applications inside a transaction and rolls them back at the end, so the sample data is
+not changed. They are placed on the boundaries of November~2026
+(Table~\ref{tab:m5-proc-data}). All of them respect the business rules of the schema: the
+posting is open and accepts on-site applications before its deadline, the work location
+belongs to the posting, and no candidate applies more than three times to one posting.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}c c l l@{}}
+\toprule
+\textbf{Application} & \textbf{Posting} & \textbf{Submitted at} & \textbf{Purpose} \\
+\midrule
+811 & 701 & 2026-11-01 00:00:00 & first second of November: inside \\
+812 & 701 & 2026-11-30 23:59:59 & last second of November: inside \\
+813 & 701 & 2026-12-01 00:00:00 & first second after November: outside \\
+815 & 702 & 2026-10-31 23:59:59 & last second before November: outside \\
+814, 816, 817 & 706, 705, 704 & during November & give postings 1, 2 and 3 applications \\
+\bottomrule
+\end{tabular}
+\caption{Applications added by the test script}
+\label{tab:m5-proc-data}
+\end{table}
+
+\paragraph{Test cases and results.}
+Table~\ref{tab:m5-proc-tests} lists the calls with the expected and the actual result,
+obtained on MySQL~8.4; Table~\ref{tab:m5-proc-a1} shows the full result of case A1.
+
+\begin{table}[H]
+\centering
+\small
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}p{0.47\linewidth} X@{}}
+\toprule
+\textbf{\#} & \textbf{Call} \texttt{sp\_report\_job\_applications(\ldots)} & \textbf{Result (posting: applications), identical to the expected one} \\
+\midrule
+A1 & \texttt{('2026-11-01', '2026-11-30', NULL, 0)} & 704:3, 701:2, 705:2, 706:1, 702:0, 703:0, 707:0 \\
+A2 & \texttt{('2026-11-01', '2026-11-30', NULL, 1)} & 704:3, 701:2, 705:2, 706:1 \\
+A3 & \texttt{('2026-11-01', '2026-11-30', NULL, 3)} & 704:3 \\
+A4 & \texttt{('2026-11-01', '2026-11-30', 401, 0)} & 701:2, 706:1, 707:0 \\
+A5 & \texttt{(NULL, NULL, NULL, 2)} & 701:5, 704:3, 702:2, 705:2 \\
+A6 & \texttt{('2026-11-15', NULL, NULL, 1)} & 701:2, 705:1, 706:1 \\
+A7 & \texttt{('2026-11-30', '2026-11-30', NULL, 1)} & 701:1 \\
+A8 & \texttt{('1000-01-01', '9999-12-31', NULL, 1)} & 701:5, 704:3, 702:2, 705:2, 706:1 \\
+\midrule
+B1 & \texttt{('2026-11-01', '2026-11-30', NULL, NULL)} & Error 1644 (45000): p\_min\_applications is required \\
+B2 & \texttt{('2026-11-01', '2026-11-30', NULL, -1)} & Error 1644 (45000): p\_min\_applications must not be negative \\
+B3 & \texttt{('2026-12-01', '2026-11-01', NULL, 0)} & Error 1644 (45000): start date after end date \\
+B4 & \texttt{(NULL, NULL, 999, 0)} & Error 1644 (45000): company does not exist \\
+B5 & \texttt{(NULL, NULL, -1, 0)} & Error 1644 (45000): company does not exist \\
+\bottomrule
+\end{tabularx}
+\caption{Test cases of \texttt{sp\_report\_job\_applications}}
+\label{tab:m5-proc-tests}
+\end{table}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}r l l r r r r r r l@{}}
+\toprule
+\textbf{ID} & \textbf{Title} & \textbf{Status} & \textbf{Total} & \textbf{Sub.} & \textbf{View.} & \textbf{Int.} & \textbf{Acc.} & \textbf{Rej.} & \textbf{First -- last submission} \\
+\midrule
+704 & Junior Health Data Analyst & open & 3 & 0 & 1 & 0 & 1 & 1 & 2026-11-04 11:45:00 -- 2026-11-10 09:00:00 \\
+701 & Senior Backend Engineer & open & 2 & 1 & 0 & 0 & 1 & 0 & 2026-11-01 00:00:00 -- 2026-11-30 23:59:59 \\
+705 & Clinical Operations Coordinator & open & 2 & 1 & 0 & 1 & 0 & 0 & 2026-11-08 14:00:00 -- 2026-11-20 08:00:00 \\
+706 & Part-time Backend Developer & open & 1 & 0 & 1 & 0 & 0 & 0 & 2026-11-15 10:00:00 \\
+702 & Frontend Engineer -- Product Experience & open & 0 & 0 & 0 & 0 & 0 & 0 & -- \\
+703 & Risk Data Analyst & closed & 0 & 0 & 0 & 0 & 0 & 0 & -- \\
+707 & Contract Machine Learning Engineer & open & 0 & 0 & 0 & 0 & 0 & 0 & -- \\
+\bottomrule
+\end{tabular}}
+\caption{Full result of case A1 (November 2026, all companies, \texttt{p\_min\_applications = 0})}
+\label{tab:m5-proc-a1}
+\end{table}
+
+\noindent
+Case A1 checks the \texttt{LEFT JOIN}: posting 702 has two applications, both outside
+November (815 and one from the sample data), and still appears with 0. Posting 701
+shows that the boundary seconds 00:00:00 and 23:59:59 are counted while
+2026-12-01 00:00:00 is not. Cases A2 and A3 show the \texttt{HAVING} threshold, A4 the
+\texttt{WHERE} filter on the company, and A8 the extreme dates that broke the
+\texttt{DATE\_ADD} version. In every row the five status counts add up to the total.
+
+\paragraph{Use in the application.}
+The \emph{Application Report} tab of the Hiring Analytics page (section 3.3) calls the
+procedure with the values of two date pickers, a number field (minimum applications,
+\texttt{HAVING}) and, for an administrator, a company list (\texttt{WHERE}). An employer is
+always restricted to their own company by the backend.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/ui_application_report.png}
+\caption{Application Report tab of employer Lotus Digital (section 3.3)}
+\label{fig:m5-ui-report}
+\end{figure}
+
+\paragraph{Requirement check (item 2.3).}
+\begin{itemize}
+  \item Query only, with input parameters for \texttt{WHERE} (\texttt{p\_company\_id}) and
+  \texttt{HAVING} (\texttt{p\_min\_applications}).
+  \item Aggregate functions (\texttt{COUNT}, \texttt{MIN}, \texttt{MAX}) with
+  \texttt{GROUP BY}, \texttt{HAVING}, \texttt{WHERE} and \texttt{ORDER BY}, joining three
+  tables.
+  \item Reads \texttt{job\_posting}, the table of the stored procedures of item 2.1.
+  \item Different from Procedure~1 (search and list of job postings): this one is an
+  aggregated report by submission period.
+\end{itemize}
