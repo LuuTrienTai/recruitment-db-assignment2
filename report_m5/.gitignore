@@ -1,0 +1,11 @@
+# LaTeX build files
+latex/*.aux
+latex/*.log
+latex/*.fls
+latex/*.fdb_latexmk
+latex/*.out
+latex/*.toc
+latex/*.synctex.gz
+latex/main.pdf
+# Overleaf upload bundle (built locally)
+m5_overleaf.zip

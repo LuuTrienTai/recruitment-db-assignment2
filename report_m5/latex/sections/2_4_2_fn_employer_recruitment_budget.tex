@@ -1,0 +1,328 @@
+% =====================================================================
+% 2.4.2  Function 2 — recruitment budget declared by an employer
+% Author: Dang Vo Minh Nhut (M5)
+% Needs m5_preamble.tex (listings style "m5sql", booktabs, tabularx, graphicx).
+% =====================================================================
+\subsubsection{Function 2: \texttt{fn\_employer\_recruitment\_budget}}
+\label{sec:m5-budget-function}
+
+\paragraph{Purpose.}
+\emph{Recruitment budget declared by an employer.} Before a recruitment campaign starts, an employer declares recruitment needs: a position,
+a number of people and, optionally, a budget. \texttt{fn\_employer\_recruitment\_budget}
+returns the total budget of the needs that an employer declared in a given period. It
+reads the needs with a query, walks through them with a cursor and a loop, and uses
+\texttt{IF} statements to treat the needs whose budget is not known yet. It is used by the
+\emph{Recruitment Budget} screen of section 3.3.
+
+\paragraph{Signature and parameters.}
+\begin{center}
+\small\mbox{\texttt{fn\textunderscore employer\textunderscore recruitment\textunderscore budget(p\textunderscore employer\textunderscore id BIGINT,}}\\
+\mbox{\texttt{p\textunderscore from\textunderscore date DATE, p\textunderscore to\textunderscore date DATE) RETURNS DECIMAL(18,2)}}
+\end{center}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} & \textbf{Meaning (NULL value)} \\
+\midrule
+\texttt{p\_employer\_id} & \texttt{BIGINT} & The employer who declared the needs (NULL: error). \\
+\texttt{p\_from\_date} & \texttt{DATE} & Needs declared on or after this day (NULL: no lower limit). \\
+\texttt{p\_to\_date} & \texttt{DATE} & Needs declared on or before this day (NULL: no upper limit). \\
+\bottomrule
+\end{tabularx}
+\caption{Parameters of \texttt{fn\_employer\_recruitment\_budget}}
+\label{tab:m5-fn-params}
+\end{table}
+
+\paragraph{Return value.}
+A \texttt{NULL} budget means that the amount has not been decided yet, while 0 is a real
+budget of zero. The function keeps the two apart (Table~\ref{tab:m5-fn-rules}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}X l@{}}
+\toprule
+\textbf{Needs declared by the employer in the period} & \textbf{Result} \\
+\midrule
+None & \texttt{0.00} \\
+At least one need has a budget & sum of the budgets that are not \texttt{NULL} \\
+Every need has a \texttt{NULL} budget & \texttt{NULL} (not determined yet) \\
+\bottomrule
+\end{tabularx}
+\caption{Result of \texttt{fn\_employer\_recruitment\_budget}}
+\label{tab:m5-fn-rules}
+\end{table}
+
+\paragraph{Source code.}
+File \texttt{database/functions/m5\_recruitment\_budget.sql}:
+
+\begin{lstlisting}[style=m5sql]
+USE recruitment_db;
+SET NAMES utf8mb4;
+DROP FUNCTION IF EXISTS fn_employer_recruitment_budget;
+
+DELIMITER $$
+CREATE FUNCTION fn_employer_recruitment_budget(
+    p_employer_id BIGINT,
+    p_from_date   DATE,
+    p_to_date     DATE
+)
+RETURNS DECIMAL(18,2)
+READS SQL DATA
+BEGIN
+    DECLARE v_budget      DECIMAL(15,2);
+    DECLARE v_done        BOOLEAN       DEFAULT FALSE;
+    DECLARE v_total       DECIMAL(18,2) DEFAULT 0;
+    DECLARE v_need_count  INT           DEFAULT 0;
+    DECLARE v_known_count INT           DEFAULT 0;
+
+    DECLARE cur_need CURSOR FOR
+        SELECT rn.budget
+        FROM recruitment_need AS rn
+        INNER JOIN declares_recruitment_need AS d
+            ON d.need_id = rn.need_id
+        WHERE d.employer_id = p_employer_id
+          AND (p_from_date IS NULL OR rn.declared_date >= p_from_date)
+          AND (p_to_date   IS NULL OR rn.declared_date <= p_to_date);
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
+
+    -- ---------------------------------------------------------------- validate
+    IF p_employer_id IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Mã employer (p\_employer\_id) là bắt buộc.\textquotesingle}@*);
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM employer WHERE employer_id = p_employer_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Employer (p\_employer\_id) không tồn tại.\textquotesingle}@*);
+    END IF;
+
+    IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = (*@\textcolor{m5str}{\textquotesingle Ngày bắt đầu (p\_from\_date) phải nhỏ hơn hoặc bằng ngày kết thúc (p\_to\_date).\textquotesingle}@*);
+    END IF;
+
+    -- ------------------------------------------------------------- calculate
+    OPEN cur_need;
+
+    read_loop: LOOP
+        FETCH cur_need INTO v_budget;
+        IF v_done THEN
+            LEAVE read_loop;
+        END IF;
+
+        SET v_need_count = v_need_count + 1;
+
+        IF v_budget IS NOT NULL THEN
+            SET v_total       = v_total + v_budget;
+            SET v_known_count = v_known_count + 1;
+        END IF;
+    END LOOP read_loop;
+
+    CLOSE cur_need;
+
+    IF v_need_count > 0 AND v_known_count = 0 THEN
+        RETURN NULL;   (*@\textcolor{m5com}{\itshape -{}- có nhu cầu nhưng chưa nhu cầu nào xác định ngân sách}@*)
+    END IF;
+
+    RETURN v_total;    (*@\textcolor{m5com}{\itshape -{}- 0 nếu không có nhu cầu trong kỳ}@*)
+END$$
+DELIMITER ;
+\end{lstlisting}
+
+\paragraph{Query, cursor and loop.}
+\begin{itemize}
+  \item \textbf{Query.} The cursor \texttt{cur\_need} selects the budget of every need that
+  the employer declared in the period, by joining \texttt{recruitment\_need} with
+  \texttt{declares\_recruitment\_need}. \texttt{declared\_date} is a \texttt{DATE}, so both
+  bounds compare directly and both days are included.
+  \item \textbf{Cursor and handler.} \texttt{FETCH} reads one need per iteration. When no
+  row is left, the \texttt{CONTINUE HANDLER FOR NOT FOUND} sets \texttt{v\_done}, and
+  the first \texttt{IF} of the loop leaves it.
+  \item \textbf{IF statements carry the NULL rule.} Every need is counted in
+  \texttt{v\_need\_count}. The second \texttt{IF} adds only the known budgets to
+  \texttt{v\_total} and counts them in \texttt{v\_known\_count}. After the loop:
+  \texttt{v\_need\_count = 0} returns \texttt{0.00}; needs present but
+  \texttt{v\_known\_count = 0} returns \texttt{NULL}; otherwise \texttt{v\_total} is
+  returned. The \texttt{IF} statements therefore implement a business rule, not only the
+  syntax required by item 2.4.
+\end{itemize}
+
+\paragraph{Design decisions.}
+\begin{itemize}
+  \item \textbf{Employer linked through \texttt{declares\_recruitment\_need}.} This table
+  records who declared each need, and every need has exactly one declaring employer, so no
+  need is counted twice. Going through \texttt{recruitment\_campaign} would be wrong: a
+  campaign has a creator and a manager who can differ, its \texttt{recruitment\_need\_id}
+  can be \texttt{NULL}, and some needs have no campaign.
+  \item \textbf{The period filters \texttt{declared\_date}.} The column is
+  \texttt{NOT NULL}, so no need is lost, and each need belongs to exactly one period: the
+  results of the twelve months of a year add up to the result of the year. Filtering on the
+  span from \texttt{declared\_date} to \texttt{expected\_completion\_date} would add the
+  whole budget of a long need to every period it overlaps, because a budget is not spread
+  over months. The result is therefore the budget of the needs declared in the period, not
+  the money spent in it.
+  \item \textbf{\texttt{NULL} is not replaced by 0.} The sample data has both cases: need
+  505 of employer 209 has a budget source but no amount (\texttt{NULL}); need 506 of
+  employer 210 is an internship programme with a budget of 0. With
+  \texttt{IFNULL(budget, 0)} both employers would get the same result although their data
+  means different things.
+  \item The function is declared \texttt{READS SQL DATA}: it reads tables and modifies
+  nothing, which MySQL requires to be stated when binary logging is enabled.
+\end{itemize}
+
+\paragraph{Input validation.}
+The parameters are checked before the cursor is opened (Table~\ref{tab:m5-fn-errors}).
+As in Procedure~2, \texttt{p\_employer\_id} is a signed \texttt{BIGINT}, so that a negative
+id reaches the check instead of failing with error 1264.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth} X@{}}
+\toprule
+\textbf{Condition} & \textbf{Message} \\
+\midrule
+\texttt{p\_employer\_id IS NULL} & Mã employer (p\_employer\_id) là bắt buộc. \\
+\texttt{p\_employer\_id} not in \texttt{employer} (also 0, negative values, the id of a candidate or an administrator) & Employer (p\_employer\_id) không tồn tại. \\
+\texttt{p\_from\_date > p\_to\_date} (both given) & Ngày bắt đầu (p\_from\_date) phải nhỏ hơn hoặc bằng ngày kết thúc (p\_to\_date). \\
+\bottomrule
+\end{tabularx}
+\caption{Errors raised by \texttt{fn\_employer\_recruitment\_budget}}
+\label{tab:m5-fn-errors}
+\end{table}
+
+\paragraph{Demonstration data.}
+The test script \texttt{m5\_fn\_employer\_recruitment\_budget.sql} (folder \texttt{database/tests}) adds five
+needs (511--515) in a transaction and rolls them back. Together with the sample data, three
+employers then cover every case (Table~\ref{tab:m5-fn-data}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l c l r@{}}
+\toprule
+\textbf{Employer} & \textbf{Need} & \textbf{Declared} & \textbf{Budget (VND)} \\
+\midrule
+201 Minh Do (Lotus Digital) & 501 & 2026-01-10 & 900,000,000.00 \\
+ & 511 & 2026-07-01 & \texttt{NULL} \\
+ & 512 & 2026-08-15 & 0.00 \\
+ & 513 & 2026-09-30 & 150,000,000.00 \\
+\midrule
+209 Nam Ly (BrightPath Learning) & 505 & 2026-05-20 & \texttt{NULL} \\
+ & 514 & 2026-10-05 & \texttt{NULL} \\
+\midrule
+210 Nhi Mai (BrightPath Learning) & 515 & 2026-03-01 & 120,000,000.00 \\
+ & 506 & 2026-06-22 & 0.00 \\
+\bottomrule
+\end{tabular}
+\caption{Recruitment needs used by the tests (511--515 are added by the test script)}
+\label{tab:m5-fn-data}
+\end{table}
+
+\paragraph{Test cases and results.}
+The test script prints the expected value, the actual value and \texttt{PASS} or
+\texttt{FAIL} for each case; the comparison uses \texttt{<=>} so that \texttt{NULL} equals
+\texttt{NULL}. All cases pass on MySQL~8.4 (Table~\ref{tab:m5-fn-tests}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}p{0.34\linewidth} X r@{}}
+\toprule
+\textbf{\#} & \textbf{Call} & \textbf{Case} & \textbf{Result} \\
+\midrule
+A1 & \texttt{(202, NULL, NULL)} & no need declared & 0.00 \\
+A2 & \texttt{(209, '2026-05-01', '2026-05-31')} & one need, \texttt{NULL} budget & \texttt{NULL} \\
+A3 & \texttt{(209, NULL, NULL)} & two needs, all \texttt{NULL} & \texttt{NULL} \\
+A4 & \texttt{(201, '2026-01-01', '2026-12-31')} & \texttt{NULL}, 0 and positive & 1,050,000,000.00 \\
+A5 & \texttt{(201, '2026-08-01', '2026-08-31')} & only a budget of 0 & 0.00 \\
+A6 & \texttt{(201, '2026-07-01', NULL)} & lower bound only & 150,000,000.00 \\
+A7 & \texttt{(201, NULL, '2026-06-30')} & upper bound only & 900,000,000.00 \\
+A8 & \texttt{(201, '2026-02-01', '2026-06-30')} & needs exist, none in the period & 0.00 \\
+A9 & \texttt{(201, '2026-09-30', '2026-09-30')} & boundary day included & 150,000,000.00 \\
+A10 & \texttt{(210, NULL, NULL)} & positive and 0 & 120,000,000.00 \\
+A11 & \texttt{(201, '1000-01-01', '9999-12-31')} & extreme dates & 1,050,000,000.00 \\
+\midrule
+B1 & \texttt{(NULL, NULL, NULL)} & employer missing & Error 1644 \\
+B2 & \texttt{(999, NULL, NULL)} & unknown employer & Error 1644 \\
+B3 & \texttt{(101, NULL, NULL)} & 101 is a candidate & Error 1644 \\
+B4 & \texttt{(201, '2026-12-31', '2026-01-01')} & start after end & Error 1644 \\
+B5 & \texttt{(-5, NULL, NULL)} & negative id & Error 1644 \\
+\bottomrule
+\end{tabularx}
+\caption{Test cases of \texttt{fn\_employer\_recruitment\_budget} (every result equals the expected value)}
+\label{tab:m5-fn-tests}
+\end{table}
+
+\noindent
+A4 adds 900,000,000 + 0 + 150,000,000 and leaves need 511 out because its budget is
+\texttt{NULL}; A2 and A3 return \texttt{NULL} because no need in the period has a budget;
+A1 and A8 return 0 because there is no need in the period at all. B1--B5 raise the
+messages of Table~\ref{tab:m5-fn-errors}.
+
+The function can also be used inside a query. With the test data, the budget declared in
+2026 by every employer is obtained by:
+
+\begin{lstlisting}[style=m5sql]
+SELECT e.employer_id, CONCAT(u.first_name, ' ', u.last_name) AS employer_name, c.name AS company_name,
+       fn_employer_recruitment_budget(e.employer_id, '2026-01-01', '2026-12-31') AS budget_2026
+FROM employer AS e
+INNER JOIN user_account AS u ON u.account_id = e.employer_id
+INNER JOIN company      AS c ON c.company_id = e.company_id
+ORDER BY e.employer_id;
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}r l l r@{}}
+\toprule
+\textbf{ID} & \textbf{Employer} & \textbf{Company} & \textbf{Budget 2026 (VND)} \\
+\midrule
+201 & Minh Do & Lotus Digital & 1,050,000,000.00 \\
+202 & Lan Bui & Lotus Digital & 0.00 \\
+203 & Tuan Hoang & Mekong Commerce & 480,000,000.00 \\
+204 & Mai Phan & Mekong Commerce & 0.00 \\
+205 & Khoa Vu & Beacon Bank & 360,000,000.00 \\
+206 & Thao Dang & Beacon Bank & 0.00 \\
+207 & Long Truong & CareBridge Health & 240,000,000.00 \\
+208 & Vy Huynh & CareBridge Health & 0.00 \\
+209 & Nam Ly & BrightPath Learning & \texttt{NULL} \\
+210 & Nhi Mai & BrightPath Learning & 120,000,000.00 \\
+\bottomrule
+\end{tabular}
+\caption{Budget declared in 2026 by every employer}
+\label{tab:m5-fn-all}
+\end{table}
+
+\paragraph{Use in the application.}
+The \emph{Recruitment Budget} tab of the Hiring Analytics page (section 3.3) calls the
+function with two date pickers and, for an administrator, an employer list; an employer
+always sees their own budget. A \texttt{NULL} result is displayed as \emph{Not determined},
+never as 0, and a separate card shows how many needs have no budget
+(Figure~\ref{fig:m5-ui-budget}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/ui_recruitment_budget_null.png}
+\caption{Recruitment Budget tab for employer 209 (section 3.3): the only need has a
+\texttt{NULL} budget, so the function returns \texttt{NULL}, shown as \emph{Not determined}}
+\label{fig:m5-ui-budget}
+\end{figure}
+
+\paragraph{Requirement check (item 2.4).}
+\begin{itemize}
+  \item \texttt{IF} and \texttt{LOOP} statements compute on stored data (the loop over the
+  needs and the \texttt{NULL} rule).
+  \item A cursor (\texttt{cur\_need}) with a \texttt{NOT FOUND} handler.
+  \item A query that retrieves the data for the computation (join of
+  \texttt{recruitment\_need} and \texttt{declares\_recruitment\_need}).
+  \item Input parameters, each validated with a specific error message.
+  \item Different from Function~1 (acceptance rate of a candidate, based on applications):
+  this one sums the recruitment budget of an employer, based on recruitment needs.
+\end{itemize}

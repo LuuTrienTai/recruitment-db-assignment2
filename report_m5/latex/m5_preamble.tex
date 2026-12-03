@@ -1,0 +1,48 @@
+%% ===================================================================
+%% M5 report — shared setup for sections 2.3.2 and 2.4.2.
+%% \input this file in the preamble (after \documentclass) of the
+%% team's main.tex, or keep it in this standalone project.
+%% Needs: pdfLaTeX (or XeLaTeX), packages listed below.
+%% ===================================================================
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}  % [H]: keep tables and figures where they are written
+
+\definecolor{m5kw}{RGB}{0,51,153}
+\definecolor{m5str}{RGB}{163,21,21}
+\definecolor{m5com}{RGB}{0,110,0}
+\definecolor{m5bg}{RGB}{248,248,250}
+
+\lstdefinestyle{m5sql}{
+  language=SQL,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{m5kw}\bfseries,
+  stringstyle=\color{m5str},
+  commentstyle=\color{m5com}\itshape,
+  backgroundcolor=\color{m5bg},
+  frame=single, rulecolor=\color{black!25},
+  numbers=left, numberstyle=\tiny\color{black!45}, numbersep=6pt,
+  xleftmargin=1.6em, framexleftmargin=1.4em,
+  breaklines=true, breakatwhitespace=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=4, upquote=true,
+  morekeywords={DELIMITER,PROCEDURE,FUNCTION,RETURNS,DECLARE,CURSOR,HANDLER,CONTINUE,
+    FOUND,OPEN,FETCH,CLOSE,LOOP,LEAVE,SIGNAL,SQLSTATE,MESSAGE_TEXT,IF,THEN,ELSE,END,
+    BEGIN,RETURN,READS,SQL,DATA,BIGINT,DECIMAL,BOOLEAN,DATE,INT,EXISTS,CASE,WHEN,
+    HAVING,LEFT,INNER,JOIN,ON,AS,COUNT,MIN,MAX,DEFAULT,TRUE,FALSE,NULL,IS,NOT,AND,OR,
+    INTERVAL,DATE_ADD},
+  escapeinside={(*@}{@*)},
+}
+
+% Long identifiers (e.g. submitted_count): allow a line break after "_",
+% and give TeX more stretch so they do not run into the right margin.
+\renewcommand{\_}{\textunderscore\allowbreak}
+\AtBeginDocument{\ifdefined\pdfstringdefDisableCommands
+  \pdfstringdefDisableCommands{\def\_{\textunderscore}}\fi}
+\setlength{\emergencystretch}{3em}
+
+% Short inline code without line breaks problems
+\newcommand{\mfivecode}[1]{\texttt{\detokenize{#1}}}

@@ -1,0 +1,94 @@
+% =====================================================================
+% Database Systems (CO2013) — Assignment 2 — part M5
+% Sections 2.3.2 (Procedure 2) and 2.4.2 (Function 2)
+% Compile with pdfLaTeX (Overleaf default) or XeLaTeX.
+% To merge into the team report: copy m5_preamble.tex, sections/ and
+% images/, add \input{m5_preamble} to its preamble and \input each
+% section file where 2.3.2 and 2.4.2 belong.
+% =====================================================================
+\documentclass[a4paper,12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}            % Vietnamese error messages in the code
+\usepackage[vietnamese,english]{babel} % English captions, Vietnamese glyphs
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=3cm,bottom=2.6cm,headheight=34pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\input{m5_preamble}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+
+% Header and footer as in the team's Assignment 1 report
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{%
+  \begin{tabular}{@{}l@{\hspace{6pt}}l@{}}
+    \raisebox{-0.35\height}{\includegraphics[height=26pt]{images/hcmut.png}} &
+    \begin{tabular}[c]{@{}l@{}}
+      \texttt{University of Technology}\\
+      \texttt{Faculty of Computer Science and Engineering}
+    \end{tabular}
+  \end{tabular}}
+\fancyfoot[L]{\color{blue!70!black}\footnotesize\texttt{Database Systems\_Assignment 2\_Semester 261}}
+\fancyfoot[R]{\footnotesize\texttt{Page \thepage/\pageref{LastPage}}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\begin{document}
+
+% ------------------------------------------------------------- title page
+\begin{titlepage}
+\centering
+{\bfseries\large VIETNAM NATIONAL UNIVERSITY - HO CHI MINH CITY\\[4pt]
+HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY\\[4pt]
+FACULTY OF COMPUTER SCIENCE AND ENGINEERING\par}
+\vspace{1.6cm}
+\includegraphics[width=5cm]{images/hcmut.png}\par
+\vspace{1.4cm}
+\rule{\linewidth}{0.4pt}\\[6pt]
+{\bfseries\LARGE Database Systems (CO2013)\par}
+\vspace{6pt}
+{\bfseries\Large Assignment 2 - Report\par}
+\vspace{4pt}
+{\large Part M5: sections 2.3.2 and 2.4.2\par}
+\rule{\linewidth}{0.4pt}\\[10pt]
+{\large Lecturer : Vu Ngoc Tu\par}
+\vspace{10pt}
+{\bfseries Student\par}
+\vspace{4pt}
+\begin{tabular}{|l|c|}
+\hline
+Student's full name & ID student \\ \hline
+Dang Vo Minh Nhut & 2452930 \\ \hline
+\end{tabular}
+\vfill
+{\footnotesize HO CHI MINH CITY, 12/2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% Numbering follows the assignment: 2 > 2.3 > 2.3.2 and 2.4 > 2.4.2
+\setcounter{section}{1}
+\section{Triggers, Stored Procedures, and Functions}
+
+\setcounter{subsection}{2}
+\subsection{Stored procedures for displaying data}
+\setcounter{subsubsection}{1}
+\input{sections/2_3_2_sp_report_job_applications}
+
+\clearpage
+\setcounter{subsection}{3}
+\subsection{Functions}
+\setcounter{subsubsection}{1}
+\input{sections/2_4_2_fn_employer_recruitment_budget}
+
+\end{document}
