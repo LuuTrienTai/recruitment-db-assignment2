@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from app.auth import get_current_user, require_roles
 from app.db.connection import call_procedure, database_cursor
-from app.schemas.job_postings import JobPostingInput, JobStatusUpdate
+from app.schemas.job_postings import ApplicationStatusUpdate, JobPostingInput, JobStatusUpdate
 
 router = APIRouter(prefix="/api/job-postings", tags=["Job postings"])
 JobId = Annotated[int, Path(ge=1, le=4294967295)]
+ApplicationId = Annotated[int, Path(ge=1, le=4294967295)]
 
 # Positional order follows m3_job_crud.sql. Status and application count are
 # managed separately by the existing database routines.
@@ -94,6 +95,47 @@ def assert_employer_owns_job(cursor, employer_id: int, company_id: int, job_id: 
             403,
             "You can only modify or delete job postings that belong to your own company's campaigns.",
         )
+
+
+def assert_job_exists(cursor, job_id: int):
+    cursor.execute(
+        "SELECT job_posting_id FROM job_posting WHERE job_posting_id = %s",
+        (job_id,),
+    )
+    if not cursor.fetchone():
+        raise HTTPException(404, "The job posting does not exist.")
+
+
+def assert_can_review_job_applications(cursor, user: dict, job_id: int):
+    if user["role"] == "employer":
+        assert_employer_owns_job(cursor, user["account_id"], user["company_id"], job_id)
+    else:
+        assert_job_exists(cursor, job_id)
+
+
+def fetch_job_applications(cursor, job_id: int, application_id: int | None = None) -> list[dict]:
+    sql = """
+        SELECT a.application_id, a.job_posting_id, a.candidate_id, a.cv_no,
+               a.submission_time, a.contact_name, a.email, a.phone_number,
+               a.work_location, a.ai_analyze_cv, a.application_status,
+               cv.name AS cv_name, cv.file_format AS cv_format,
+               cand.experience_level
+        FROM application AS a
+        JOIN cv ON cv.candidate_id = a.candidate_id AND cv.cv_no = a.cv_no
+        JOIN candidate AS cand ON cand.candidate_id = a.candidate_id
+        WHERE a.job_posting_id = %s
+    """
+    params: list[int] = [job_id]
+    if application_id is not None:
+        sql += " AND a.application_id = %s"
+        params.append(application_id)
+    sql += " ORDER BY a.submission_time DESC, a.application_id DESC"
+
+    cursor.execute(sql, tuple(params))
+    rows = cursor.fetchall()
+    for row in rows:
+        row["ai_analyze_cv"] = bool(row["ai_analyze_cv"])
+    return rows
 
 
 def read_job(cursor, job_id: int, user: dict | None = None) -> dict:
@@ -318,3 +360,46 @@ def change_job_status(
             cursor, "CALL sp_change_job_status(%s, %s)", (job_id, payload.job_status),
         )
         return rows[0] if rows else {"job_posting_id": job_id, "job_status": payload.job_status}
+
+
+@router.get("/{job_id}/applications")
+def list_job_applications(
+    job_id: JobId,
+    user: dict = Depends(require_roles("employer", "administrator")),
+):
+    """List applications submitted to a job posting for employer/admin review."""
+    with database_cursor() as cursor:
+        assert_can_review_job_applications(cursor, user, job_id)
+        return fetch_job_applications(cursor, job_id)
+
+
+@router.patch("/{job_id}/applications/{application_id}/status")
+def change_application_status(
+    job_id: JobId,
+    application_id: ApplicationId,
+    payload: ApplicationStatusUpdate,
+    user: dict = Depends(require_roles("employer", "administrator")),
+):
+    """Update an application's status (submitted/viewed/interviewing/accepted/rejected)."""
+    with database_cursor(write=True) as cursor:
+        assert_can_review_job_applications(cursor, user, job_id)
+        cursor.execute(
+            """
+            SELECT application_id
+            FROM application
+            WHERE application_id = %s AND job_posting_id = %s
+            """,
+            (application_id, job_id),
+        )
+        if not cursor.fetchone():
+            raise HTTPException(404, "The application does not exist for this job posting.")
+
+        cursor.execute(
+            """
+            UPDATE application
+            SET application_status = %s
+            WHERE application_id = %s AND job_posting_id = %s
+            """,
+            (payload.application_status, application_id, job_id),
+        )
+        return fetch_job_applications(cursor, job_id, application_id)[0]

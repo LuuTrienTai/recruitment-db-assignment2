@@ -17,6 +17,7 @@ import {
   Users,
 } from '@phosphor-icons/react';
 import { JobPostings } from '../api/jobPostings.js';
+import JobApplicationsModal from '../components/JobApplicationsModal.jsx';
 import JobDetailModal from '../components/JobDetailModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -68,6 +69,7 @@ export default function JobSearchPage() {
   const [viewMode, setViewMode] = useState('cards');
   const [selectedJob, setSelectedJob] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [reviewingJob, setReviewingJob] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -369,6 +371,17 @@ export default function JobSearchPage() {
                 </button>
 
                 <div className="d-flex flex-wrap gap-2">
+                  {(job.can_manage || user.role === 'administrator') && (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm-inline"
+                      onClick={() => setReviewingJob(job)}
+                    >
+                      <Users size={15} aria-hidden="true" />
+                      <span>Applications ({job.application_count})</span>
+                    </button>
+                  )}
+
                   {job.can_manage && (
                     <Link
                       to={`/employer/postings/${job.job_posting_id}/edit`}
@@ -461,6 +474,15 @@ export default function JobSearchPage() {
                       >
                         View
                       </button>
+                      {(job.can_manage || user.role === 'administrator') && (
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm-inline"
+                          onClick={() => setReviewingJob(job)}
+                        >
+                          Applications ({job.application_count})
+                        </button>
+                      )}
                       {job.can_manage && (
                         <Link
                           to={`/employer/postings/${job.job_posting_id}/edit`}
@@ -502,6 +524,11 @@ export default function JobSearchPage() {
         job={selectedJob}
         loading={detailLoading}
         onClose={() => setSelectedJob(null)}
+      />
+
+      <JobApplicationsModal
+        job={reviewingJob}
+        onClose={() => setReviewingJob(null)}
       />
 
       {pendingDelete && (

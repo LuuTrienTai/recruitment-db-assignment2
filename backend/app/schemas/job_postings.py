@@ -43,3 +43,12 @@ class JobStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_status: Literal["open", "closed"]
+
+
+ApplicationStatus = Literal["submitted", "viewed", "interviewing", "accepted", "rejected"]
+
+
+class ApplicationStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    application_status: ApplicationStatus

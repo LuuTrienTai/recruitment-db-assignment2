@@ -383,6 +383,36 @@ input[type='radio'] {
   color: var(--color-ink);
 }
 
+.btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-accept-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #bbf7d0;
+  background: #ffffff;
+  color: var(--color-accent);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.btn-accept-outline:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.btn-accept-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .btn-danger-outline {
   display: inline-flex;
   align-items: center;
@@ -401,6 +431,11 @@ input[type='radio'] {
 .btn-danger-outline:hover:not(:disabled) {
   background: var(--color-danger-soft);
   border-color: var(--color-danger);
+}
+
+.btn-danger-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-sm-inline {
@@ -835,6 +870,10 @@ input[type='radio'] {
   width: min(460px, 100%);
 }
 
+.modal-panel-lg {
+  width: min(960px, 100%);
+}
+
 /* Funnel Breakdown Mini Bar */
 .status-chip-group {
   display: flex;
@@ -853,6 +892,7 @@ input[type='radio'] {
 
 .status-chip-accepted { background: var(--color-accent-soft); color: #166534; }
 .status-chip-interviewing { background: var(--color-primary-soft); color: #075985; }
+.status-chip-viewed { background: var(--color-warning-soft); color: #92400e; }
 .status-chip-rejected { background: var(--color-danger-soft); color: #991b1b; }
 
 .progress-track {

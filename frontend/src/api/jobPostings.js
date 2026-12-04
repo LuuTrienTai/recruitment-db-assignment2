@@ -22,4 +22,7 @@ export const JobPostings = {
   update: (id, data) => apiRequest(`${route}/${id}`, 'PUT', data),
   remove: (id) => apiRequest(`${route}/${id}`, 'DELETE'),
   changeStatus: (id, job_status) => apiRequest(`${route}/${id}/status`, 'PATCH', { job_status }),
+  listApplications: (id) => apiRequest(`${route}/${id}/applications`),
+  changeApplicationStatus: (id, applicationId, application_status) =>
+    apiRequest(`${route}/${id}/applications/${applicationId}/status`, 'PATCH', { application_status }),
 };

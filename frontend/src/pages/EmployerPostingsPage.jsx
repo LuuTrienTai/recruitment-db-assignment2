@@ -12,6 +12,7 @@ import {
   Users,
 } from '@phosphor-icons/react';
 import { JobPostings } from '../api/jobPostings.js';
+import JobApplicationsModal from '../components/JobApplicationsModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 function formatSalary(value) {
@@ -43,6 +44,7 @@ export default function EmployerPostingsPage() {
   const [notice, setNotice] = useState(null);
   const [lookupId, setLookupId] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [reviewingJob, setReviewingJob] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   async function loadMine() {
@@ -119,8 +121,8 @@ export default function EmployerPostingsPage() {
           </div>
           <h1 className="page-heading">My Company Postings</h1>
           <p className="page-subtitle">
-            Manage job postings created or managed by <strong>{user.full_name}</strong> under{' '}
-            <strong>{user.company_name}</strong> ({user.job_title}).
+            Manage job postings and review candidate applications created or managed by{' '}
+            <strong>{user.full_name}</strong> under <strong>{user.company_name}</strong> ({user.job_title}).
           </p>
         </div>
 
@@ -254,6 +256,14 @@ export default function EmployerPostingsPage() {
                   <td className="numeric-cell">{job.application_count}</td>
                   <td>
                     <div className="d-flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm-inline"
+                        onClick={() => setReviewingJob(job)}
+                      >
+                        <Users size={14} aria-hidden="true" />
+                        <span>Applications ({job.application_count})</span>
+                      </button>
                       <Link
                         to={`/employer/postings/${job.job_posting_id}/edit`}
                         className="btn-ghost btn-sm-inline"
@@ -286,6 +296,11 @@ export default function EmployerPostingsPage() {
           </tbody>
         </table>
       </div>
+
+      <JobApplicationsModal
+        job={reviewingJob}
+        onClose={() => setReviewingJob(null)}
+      />
 
       {pendingDelete && (
         <div className="modal-backdrop-custom" role="dialog" aria-modal="true" aria-labelledby="emp-delete-title">
