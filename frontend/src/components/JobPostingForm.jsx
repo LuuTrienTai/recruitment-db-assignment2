@@ -49,7 +49,7 @@ export function formToPayload(form) {
 }
 
 export function validateJobForm(form, today, creating, jobStatus) {
-  if (creating && form.posted_date > today) return 'Posted date must be today or earlier.';
+  if (form.posted_date > today) return 'Posted date must be today or earlier.';
   if (form.application_deadline <= form.posted_date) return 'Application deadline must be later than the posted date.';
   if (creating && form.application_deadline < today) return 'A new posting must have a current or future deadline.';
   if (!creating && jobStatus === 'open' && form.application_deadline < today) {
@@ -146,7 +146,7 @@ export default function JobPostingForm({
         <section className="form-section-box" aria-labelledby="applications">
           <h2 id="applications" className="form-section-title">Timeline & Application Method</h2>
           <div className="editor-form-grid">
-            {field('posted_date', 'Posted date', { type: 'date', max: editing ? undefined : options.today })}
+            {field('posted_date', 'Posted date', { type: 'date', max: options.today })}
             {field('application_deadline', 'Application deadline', { type: 'date', min: editing ? undefined : options.today })}
             {field('application_method', 'Application method', { options: method })}
             {field('contact_detail', 'Contact details', {

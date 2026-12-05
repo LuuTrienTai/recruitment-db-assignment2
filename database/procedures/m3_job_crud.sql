@@ -67,6 +67,10 @@ BEGIN
     IF p_requirements IS NULL OR CHAR_LENGTH(TRIM(p_requirements)) = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Job requirements are required.';
     END IF;
+    IF p_posted_date > CURRENT_DATE() THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Posted date must be today or earlier.';
+    END IF;
     IF p_posted_date IS NULL OR p_application_deadline IS NULL
        OR p_application_deadline <= p_posted_date THEN
         SIGNAL SQLSTATE '45000'
