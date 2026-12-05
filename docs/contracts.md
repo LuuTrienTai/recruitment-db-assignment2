@@ -73,7 +73,7 @@ M2 + M6 đối chiếu cách gọi, tên trường, định dạng ngày, NULL, 
 
 - File: `database/procedures/m3_job_crud.sql`; test: `database/tests/m3_job_crud_tests.sql`, `database/tests/m3_job_crud_expected_errors.sql`.
 - Các procedure:
-  - `sp_validate_job_posting(...)`: helper kiểm tra tính hợp lệ các trường dữ liệu, mức lương dương (`> 0`), `min_salary <= max_salary`, `application_deadline > posted_date`, `contact_detail` bắt buộc khi `application_method = 'external'`, `category_id` thuộc cấp `'specialisation'`, `company_id` tồn tại và khớp với công ty của người tạo `campaign_id`.
+  - `sp_validate_job_posting(...)`: helper kiểm tra tính hợp lệ các trường dữ liệu, `posted_date <= CURRENT_DATE()` khi tạo và sửa, mức lương dương (`> 0`), `min_salary <= max_salary`, `application_deadline > posted_date`, `contact_detail` bắt buộc khi `application_method = 'external'`, `category_id` thuộc cấp `'specialisation'`, `company_id` tồn tại và khớp với công ty của người tạo `campaign_id`.
   - `sp_create_job_posting(..., OUT p_job_posting_id INT UNSIGNED)`: tạo tin mới với trạng thái mặc định `'open'`; yêu cầu `p_posted_date <= CURRENT_DATE()` và `p_application_deadline >= CURRENT_DATE()`.
   - `sp_get_job_posting(p_job_posting_id INT UNSIGNED)`: trả chi tiết 1 dòng từ `job_posting` (báo lỗi nếu `NULL` hoặc không tồn tại).
   - `sp_list_job_postings()`: trả toàn bộ `job_posting` sắp xếp `posted_date DESC, job_posting_id DESC`.

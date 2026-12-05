@@ -132,6 +132,47 @@ CALL sp_update_job_posting(
     'This update must not be applied.'
 );
 
+-- Expected: "Posted date must be today or earlier."
+CALL sp_update_job_posting(
+    701, 4, 401, 601,
+    'Future Posted Date Demo',
+    'This update is expected to reject a future posted date.',
+    'Monday-Friday, 09:00-18:00',
+    'off',
+    'Senior',
+    '3_5_years',
+    30000000,
+    45000000,
+    'full_time',
+    CURRENT_DATE() + INTERVAL 1 DAY,
+    CURRENT_DATE() + INTERVAL 30 DAY,
+    'on_site',
+    NULL,
+    'Demonstrate the posted-date rule for updates.',
+    'This update must not be applied.'
+);
+
+-- Expected: "Posted date must be today or earlier."
+CALL sp_create_job_posting(
+    4, 401, 601,
+    'Future Posted Date Demo',
+    'This create is expected to reject a future posted date.',
+    'Monday-Friday, 09:00-18:00',
+    'off',
+    'Senior',
+    '3_5_years',
+    30000000,
+    45000000,
+    'full_time',
+    CURRENT_DATE() + INTERVAL 1 DAY,
+    CURRENT_DATE() + INTERVAL 30 DAY,
+    'on_site',
+    NULL,
+    'Demonstrate the posted-date rule for creation.',
+    'This row must not be inserted.',
+    @invalid_job_posting_id
+);
+
 -- Expected on unmodified seed: "An open job posting cannot have a past application deadline."
 CALL sp_update_job_posting(
     701, 4, 401, 601,

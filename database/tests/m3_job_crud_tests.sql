@@ -67,6 +67,39 @@ SELECT IF(
     'PASS', 'FAIL'
 ) AS update_persisted_correctly;
 
+UPDATE job_posting
+SET job_status = 'closed'
+WHERE job_posting_id = @created_job_posting_id;
+
+CALL sp_update_job_posting(
+    @created_job_posting_id,
+    4, 401, 601,
+    'M3 Closed Posting with Past Deadline',
+    'A closed posting remains editable after its application deadline.',
+    'Monday-Friday, 09:00-18:00',
+    'not_specified',
+    'Mid-level',
+    '1_3_years',
+    22000000,
+    32000000,
+    'full_time',
+    CURRENT_DATE() - INTERVAL 2 DAY,
+    CURRENT_DATE() - INTERVAL 1 DAY,
+    'on_site',
+    NULL,
+    'Keep historical postings editable.',
+    'Experience with SQL and a programming language.'
+);
+
+SELECT IF(
+    (SELECT COUNT(*) FROM job_posting
+     WHERE job_posting_id = @created_job_posting_id
+       AND title = 'M3 Closed Posting with Past Deadline'
+       AND job_status = 'closed'
+       AND application_deadline = CURRENT_DATE() - INTERVAL 1 DAY) = 1,
+    'PASS', 'FAIL'
+) AS closed_posting_with_past_deadline_editable;
+
 INSERT INTO candidate_save_job_posting (candidate_id, job_posting_id)
 VALUES (101, @created_job_posting_id);
 INSERT INTO work_location (job_posting_id, province_city, address)
