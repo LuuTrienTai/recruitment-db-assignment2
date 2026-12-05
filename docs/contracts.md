@@ -178,9 +178,10 @@ M2 + M6 đối chiếu cách gọi, tên trường, định dạng ngày, NULL, 
   - `/jobs` (**Mục 3.2 — Cả 3 vai trò**):
     - Gọi `GET /api/job-postings/search` → `CALL sp_search_job_postings(...)` và `GET /api/job-postings/{id}` → `CALL sp_get_job_posting(...)`.
     - `employer` chỉ có quyền **Edit / Delete** trên tin do chính công ty và chiến dịch (`created_by_employer_id` hoặc `managed_by_employer_id`) của mình sở hữu.
-    - `employer` (chủ sở hữu) và `administrator` có quyền **Đóng / Mở tin** (`PATCH /api/job-postings/{id}/status` → `CALL sp_change_job_status`).
+    - `employer` (chủ sở hữu) và `administrator` có quyền **Đóng / Mở tin** (`PATCH /api/job-postings/{id}/status` → `CALL sp_change_job_status`), cũng như xem và cập nhật trạng thái hồ sơ ứng tuyển qua `JobApplicationsModal` (`GET /api/job-postings/{id}/applications`, `PATCH /api/job-postings/{id}/applications/{application_id}/status`).
   - `/employer/postings`, `/employer/postings/new`, `/employer/postings/:id/edit` (**Mục 3.1 — Chỉ `employer`**):
     - Gọi `sp_create_job_posting`, `sp_get_job_posting`, `sp_update_job_posting`, `sp_delete_job_posting`, `sp_change_job_status`.
+    - Cho phép xem danh sách hồ sơ đã nộp và cập nhật `application_status` (`submitted`, `viewed`, `interviewing`, `accepted`, `rejected`) của các tin thuộc quyền sở hữu qua `JobApplicationsModal` (`GET /api/job-postings/{id}/applications`, `PATCH /api/job-postings/{id}/applications/{application_id}/status`).
     - Backend khóa `company_id` theo employer đăng nhập và kiểm tra quyền sở hữu `recruitment_campaign` (`403` nếu thao tác tin/campaign của công ty hoặc employer khác).
   - `/analytics` (**Mục 3.3 — Thích ứng theo 3 vai trò**):
     - `candidate`: xem **Candidate Acceptance Rate** (`GET /api/analytics/candidate-acceptance` → `fn_candidate_acceptance_rate`) cho chính mình.
